@@ -12,6 +12,3 @@ CREATE TABLE IF NOT EXISTS plans (
   created INTEGER NOT NULL DEFAULT (unixepoch()),
   PRIMARY KEY (store, image, part)
 ) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS access_keys (
-  digest TEXT PRIMARY KEY
-);

@@ -1,3 +1,4 @@
+
     const STORAGE_KEY = "pos_floorplan_state_v2";
     const DB_NAME = "mapapos_local_db";
     const DB_VERSION = 1;
@@ -298,12 +299,14 @@
 
       mapInnerEl.innerHTML = "";
       mapInnerEl.classList.remove("placeholder");
+      fitMap();
 
       if (!floor.background) {
         mapInnerEl.classList.add("placeholder");
         mapInnerEl.innerHTML = "<span>Sube el plano del piso para comenzar.</span>";
       } else {
         const img = document.createElement("img");
+        img.onload=fitMap;
         img.src = floor.background;
         mapInnerEl.appendChild(img);
       }
@@ -443,6 +446,7 @@
           drag.moved = true;
         }
 
+        if(!drag.moved)return;
         let x = e.clientX - rect.left - offsetX + el.offsetWidth / 2;
         let y = e.clientY - rect.top - offsetY + el.offsetHeight / 2;
 
@@ -744,14 +748,17 @@
       reading = true;
       controls();
       btnUploadBgEl.disabled = true;
-      reader.onload = ev => {
-        if (!state.floors.includes(floor)) return;
-        floor.background = ev.target.result;
-        saveState();
-        renderMap();
+      reader.onload = async ev => {
+        try {
+          await verifyImage(ev.target.result);
+          if (!state.floors.includes(floor)) return;
+          floor.background = ev.target.result;
+          saveState();
+          renderMap();
+        } catch(err){alert(err.message)}
+        finally {reading=false;controls()}
       };
-      reader.onerror = () => syncStatus("No se pudo leer el plano.",true);
-      reader.onloadend = () => { reading = false; controls(); };
+      reader.onerror = () => {reading=false;controls();syncStatus("No se pudo leer el plano.",true)};
       reader.readAsDataURL(file);
       e.target.value = "";
     });
@@ -802,6 +809,7 @@
       e.preventDefault();
       const brand = brandSelectEl.value;
       const number = numberInputEl.value.trim();
+      if(!/^\d{1,3}$/.test(number))return alert("Ingresa de 1 a 3 dígitos.");
       const tipo = tipoSelectEl.value;
       const perfil = perfilSelectEl.value;
       const estado = estadoSelectEl.value; // HABILITADO | DESHABILITADO | ESTACIONAL
@@ -1293,6 +1301,7 @@
 
     // Pisos
     btnAddFloorEl.addEventListener("click", () => {
+      if(state.floors.length>=100)return alert("Máximo 100 pisos por tienda.");
       const newId = uuid();
       const n = state.floors.length + 1;
       state.floors.push({ id: newId, name: "Piso " + n, background: null, posList: [], elementList: [] });
@@ -1325,7 +1334,7 @@
         activeTab.removeEventListener("keydown", onKeyDown);
 
         if (!commit) { activeTab.textContent = originalName; return; }
-        const nuevoNombre = activeTab.textContent.trim();
+        const nuevoNombre = activeTab.textContent.trim().slice(0,200);
         if (!nuevoNombre) { activeTab.textContent = originalName; return; }
         floor.name = nuevoNombre;
         saveState();
@@ -1365,29 +1374,6 @@
       renderMap();
     });
 
-    // Exportar la tienda activa
-    function exportStateToFile() {
-      try {
-        const payload = { version: 3, store:current, name:stores[current], data: {...state,icons:posIconCfg} };
-        const json = JSON.stringify(payload, null, 2);
-        const blob = new Blob([json], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        const ts = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-        a.href = url;
-        a.download = `mapa_pos_paris_${current}_${ts}.json`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      } catch (err) {
-        console.error("Error al exportar estado", err);
-        alert("Ocurrió un error al exportar el layout.");
-      }
-    }
-
-    btnExportStateEl.addEventListener("click", exportStateToFile);
-
     // Cierre tooltip al click fuera
     document.body.addEventListener("click", e => {
       if (currentTooltip && !e.target.closest(".pos-icon") && !e.target.closest(".element-icon") && !e.target.closest(".pos-tooltip")) {
@@ -1406,6 +1392,255 @@
       console.assert(id1 !== id2, "uuid debe generar valores distintos consecutivos");
     }
 
+const $=id=>document.getElementById(id);
+let exporting=false;
+const backup=$('backup'),fileInput=$('backupFile');
+$('btnSave').onclick=()=>{
+  $('backupStore').textContent=current+' · '+stores[current];
+  $('saveCloud').disabled=conflict||writing;
+  $('loadJSON').disabled=conflict||writing||dirty;
+  $('backupInfo').textContent=conflict?'Guarda una copia JSON y recarga la tienda para ver los cambios del otro dispositivo.':
+    writing?'Se están guardando los cambios.':dirty?'Hay cambios pendientes. Guárdalos antes de cargar un archivo.':'';
+  backup.showModal();
+};
+$('cancelBackup').onclick=()=>backup.close();
+$('saveCloud').onclick=()=>{backup.close();saveState()};
+$('saveJSON').onclick=()=>{
+  try{
+    const payload={version:3,store:current,name:stores[current],data:{...state,icons:posIconCfg}};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}));
+    const a=document.createElement('a'); a.href=url;
+    a.download='Mapa_POS_'+current+'_'+filename(stores[current])+'_'+new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')+'.json';
+    document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);backup.close();
+  }catch{$('backupInfo').textContent='No se pudo generar el respaldo. Revisa la memoria disponible.'}
+};
+$('loadJSON').onclick=()=>fileInput.click();
+backup.oncancel=e=>{if(reading)e.preventDefault()};
+async function verifyImage(src){
+  if(typeof src!=='string'||src.length>chunk*32||!/^data:image\/(png|jpeg|webp|gif|avif|bmp|svg\+xml);base64,/i.test(src))
+    throw Error('Formato o tamaño del plano no admitido.');
+  const img=new Image();img.src=src;
+  await img.decode().catch(()=>{throw Error('No se pudo abrir uno de los planos.')});
+}
+async function readBackup(raw){
+  if(raw?.store!=null&&String(raw.store)!==current)throw Error('El respaldo pertenece al local '+String(raw.store).slice(0,10)+'. Selecciona esa tienda para cargarlo.');
+  const data=raw?.data??raw;
+  if(!Array.isArray(data?.floors)||!data.floors.length||data.floors.length>100)throw Error('El archivo debe contener entre 1 y 100 pisos.');
+  const checked=(ok)=>{if(!ok)throw Error('El respaldo contiene datos incompletos o no válidos.')};
+  const text=v=>typeof v==='string'&&v.trim().length>0&&v.length<=200;
+  const icons=data.icons??{...posIconCfg};
+  checked(['brand','number','tipo','perfil','factura'].includes(icons.midField)&&[icons.iconSize,icons.fontSize].every(x=>['sm','md','lg'].includes(x)));
+  const result={floors:[],icons:{midField:icons.midField,fontSize:icons.fontSize,iconSize:icons.iconSize}};
+  const uniqueId=(v,used)=>{
+    const id=typeof v==='string'&&/^[\w-]{1,80}$/.test(v)?v:crypto.randomUUID();
+    checked(!used.has(id));used.add(id);return id;
+  };
+  const floors=new Set();
+  for(const f of data.floors){
+    checked(text(f?.name)&&Array.isArray(f.posList)&&Array.isArray(f.elementList??[]));
+    const id=uniqueId(f.id,floors),posIds=new Set(),elIds=new Set();
+    const background=f.background||null;
+    if(background)await verifyImage(background);
+    const point=(p,ids)=>{
+      checked(p&&[p.xPct,p.yPct].every(v=>Number.isFinite(v)&&v>=0&&v<=1));
+      return {id:uniqueId(p.id,ids),xPct:p.xPct,yPct:p.yPct};
+    };
+    const posList=f.posList.map(p=>{
+      const pt=point(p,posIds);
+      checked(text(p.brand)&&text(p.tipo)&&text(p.perfil??'Cajero')&&/^\d{1,3}$/.test(String(p.number)));
+      return {...pt,brand:p.brand,tipo:p.tipo,perfil:p.perfil??'Cajero',number:String(p.number),estado:normalizePosEstado(p),factura:!!p.factura};
+    });
+    const elementList=(f.elementList??[]).map(e=>{
+      const pt=point(e,elIds),type=e.type||e.elementType||e.tipo;
+      checked(text(type));return {...pt,type,enabled:!!(e.enabled??e.habilitado??true)};
+    });
+    result.floors.push({id,name:f.name,background,posList,elementList});
+  }
+  const size=new Blob([JSON.stringify({...result,floors:result.floors.map(f=>({...f,background:null}))})]).size;
+  if(size>1480000)throw Error('El respaldo contiene demasiados elementos.');
+  result.activeFloorId=floors.has(data.activeFloorId)?data.activeFloorId:result.floors[0].id;
+  return result;
+}
+fileInput.onchange=async()=>{
+  const file=fileInput.files[0]; fileInput.value='';
+  if(!file||!current||dirty||writing||loading||conflict||reading)return;
+  reading=true; controls();backup.querySelectorAll('button').forEach(b=>b.disabled=true);
+  $('backupInfo').textContent='Revisando el archivo…';
+  try{
+    const raw=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
+    const next=await readBackup(raw);
+    const totals=field=>next.floors.reduce((n,f)=>n+f[field].length,0);
+    $('backupInfo').textContent='';
+    if(!confirm('¿Cargar el respaldo en '+current+' · '+stores[current]+'?\n\n'+next.floors.length+' pisos, '+totals('posList')+' POS y '+totals('elementList')+' elementos.\n\nSe reemplazarán todos los datos de esta tienda en la nube.'))return;
+    state=next;posIconCfg={...next.icons};migrating=false;
+    clearAllPosFiltersToShow();elementFilters={type:'ALL',estado:'ALL'};
+    elementFilterTypeEl.value=elementFilterEstadoEl.value='ALL';
+    syncConfigUIFromState();renderFloorTabs();renderMap();backup.close();
+    await saveState();
+  }catch(err){
+    $('backupInfo').textContent=err instanceof SyntaxError?'El archivo no es un JSON válido.':err.message;
+  }finally{
+    reading=false;controls();backup.querySelectorAll('button').forEach(b=>b.disabled=false);
+  }
+};
+// Las coordenadas se refieren a la imagen, sin las bandas laterales de la pantalla.
+function fitMap(){
+  const img=mapInnerEl.querySelector('img'),area=mapInnerEl.parentElement;
+  if(!img?.naturalWidth){mapInnerEl.style.width=mapInnerEl.style.height='';return}
+  const scale=Math.min((area.clientWidth-24)/img.naturalWidth,(area.clientHeight-24)/img.naturalHeight);
+  mapInnerEl.style.width=Math.floor(scale*img.naturalWidth)+'px';
+  mapInnerEl.style.height=Math.floor(scale*img.naturalHeight)+'px';
+}
+new ResizeObserver(fitMap).observe(mapInnerEl.parentElement);
+$('summaryToggle').onclick=()=>summaryPanelEl.classList.toggle('open');
+
+// PDF con una imagen JPEG por página. Los offsets se calculan en bytes.
+function makePDF(pages) {
+  const chunks=[],offsets=[0], enc=new TextEncoder();
+  let n=0;
+  function append(b){ if(typeof b==='string') b=enc.encode(b); chunks.push(b); n+=b.byteLength }
+  function start(i){offsets[i]=n;append(i+' 0 obj\n')}
+  append('%PDF-1.4\n%âãÏÓ\n');
+  start(1); append('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  start(2); append('<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+3*i)+' 0 R').join(' ')+'] >>\nendobj\n');
+  pages.forEach(({w,h,bytes},i)=>{
+    const id=3+i*3, width=w>=h?842:595,height=w>=h?595:842;
+    const s=Math.min((width-24)/w,(height-24)/h),x=(width-w*s)/2,y=(height-h*s)/2;
+    const op='q '+[w*s,0,0,h*s,x,y].map(v=>v.toFixed(3)).join(' ')+' cm /Map Do Q\n';
+    start(id);append(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /XObject << /Map ${id+1} 0 R >> >> /Contents ${id+2} 0 R >>\nendobj\n`);
+    start(id+1);append(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`);
+    append(bytes);append('\nendstream\nendobj\n');
+    start(id+2);append('<< /Length '+op.length+' >>\nstream\n'+op+'endstream\nendobj\n');
+  });
+  const xref=n;
+  append('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');
+  offsets.slice(1).forEach(o=>append(String(o).padStart(10,'0')+' 00000 n \n'));
+  append('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+  return new Blob(chunks,{type:'application/pdf'});
+}
+// ZIP sin recomprimir las imágenes.
+function makeZIP(files){
+  const table=Uint32Array.from({length:256},(_,v)=>{
+    for(let i=0;i<8;i++)v=(v>>>1)^((v&1)?0xedb88320:0);
+    return v;
+  });
+  function record(len,values){
+    const b=new Uint8Array(len),d=new DataView(b.buffer);
+    for(const [offset,v,size] of values) d[size===4?'setUint32':'setUint16'](offset,v,true);
+    return b;
+  }
+  const data=[],dir=[]; let offset=0,dirlen=0;
+  const now=new Date(),date=((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate();
+  for(const {name,bytes} of files){
+    const title=new TextEncoder().encode(name);
+    let crc=-1;for(const b of bytes)crc=table[(crc^b)&255]^(crc>>>8);
+    const header=record(26,[[0,20],[2,2048],[8,date],[10,~crc,4],[14,bytes.length,4],[18,bytes.length,4],[22,title.length]]);
+    data.push(record(4,[[0,0x04034b50,4]]),header,title,bytes);
+    dir.push(record(6,[[0,0x02014b50,4],[4,20]]),header,record(14,[[10,offset,4]]),title);
+    offset+=30+title.length+bytes.length; dirlen+=46+title.length;
+  }
+  return new Blob([...data,...dir,record(22,[[0,0x06054b50,4],[8,files.length],[10,files.length],[12,dirlen,4],[16,offset,4]])],{type:'application/zip'});
+}
+async function paintFloor(floor,format){
+  const img=floor.background?new Image():null;
+  if(img){img.src=floor.background; await img.decode()}
+  const ratio=img?img.naturalWidth/img.naturalHeight:1.6;
+  // Unidades lógicas sobre el plano completo, independientes de la pantalla.
+  const w=Math.min(1440,1120*ratio), h=w/ratio;
+  const scale=Math.min(3,4000/(w+80),4000/(h+150));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.ceil((w+80)*scale); canvas.height=Math.ceil((h+150)*scale);
+  const ctx=canvas.getContext('2d');
+  ctx.scale(scale,scale);
+  function box(x,y,width,height,r,bg,line){
+    ctx.beginPath();ctx.roundRect(x,y,width,height,r);ctx.fillStyle=bg;ctx.fill();
+    if(line){ctx.strokeStyle=line;ctx.lineWidth=1.8;ctx.stroke()}
+  }
+  function label(str,x,y,size,max,color='#132643',weight=600,align='center'){
+    ctx.fillStyle=color;ctx.font=weight+' '+size+'px Arial, sans-serif';ctx.textAlign=align;
+    ctx.textBaseline='middle';ctx.fillText(String(str),x,y,max);
+  }
+  box(0,0,w+81,h+151,0,'#fff');
+  label('MAPA DE POS PARIS    /    '+current+' · '+stores[current],40,24,13,w,'#2563eb',700,'left');
+  label(floor.name,40,55,24,w*.60,'#132643',700,'left');
+  label(floor.posList.length+' POS   ·   '+floor.elementList.length+' elementos',w+40,55,15,w*.37,'#435572',500,'right');
+  ctx.translate(40,90);
+  if(img) ctx.drawImage(img,0,0,w,h);
+  else box(0,0,w,h,4,'#f8fafc','#e2e8f0');
+  const palette={CP:['#fb923c','#f97316','#111827'],KIOSCO:['#bfdbfe','#3b82f6','#1e3a8a'],CAV:['#e9d5ff','#a855f7','#581c87'],MEF:['#fed7aa','#92400e','#3b1f0a'],PR:['#d1fae5','#16a34a','#064e3b']};
+  for(const el of floor.elementList){
+    const x=el.xPct*w,y=el.yPct*h, type=el.type.toUpperCase();
+    const [bg,line,ink]=el.enabled?(palette[type]||['#fff','#667085','#222']):['#fee2e2','#dc2626','#7f1d1d'];
+    box(x-11,y-11,22,22,11,bg,line);label(type==='KIOSCO'?'K':type,x,y,9,18,ink);
+  }
+  const colors={HABILITADO:'#16a34a',DESHABILITADO:'#dc2626',ESTACIONAL:'#f97316'};
+  const bw={sm:34,md:42,lg:56}[posIconCfg.iconSize],fs={sm:8,md:9,lg:11}[posIconCfg.fontSize],bh=fs*3+11;
+  for(const p of floor.posList){
+    const x=p.xPct*w,y=p.yPct*h,color=colors[normalizePosEstado(p)];
+    box(x-bw/2,y-bh/2,bw,bh,6,'white',color);
+    label(p.brand,x,y-fs-2,fs,bw-5);
+    label(getPosMidValue(p),x,y,fs,bw-5);
+    box(x-bw/2+4,y+fs/2+2,bw-8,.7,0,'#cbd5e1');
+    label(p.tipo,x-4,y+fs+3,fs-1,bw-14,'#475569');
+    box(x+bw/2-10,y+fs,6,6,3,color);
+  }
+  const legend=['Habilitado','Deshabilitado','Estacional'];
+  Object.values(colors).forEach((c,i)=>{
+    const x=i*Math.min(138,w/3);box(x,h+31,9,9,5,c);label(legend[i],x+15,h+36,12,Math.max(2,w/3-17),'#475569',500,'left');
+  });
+  const type=format==='png'?'image/png':'image/jpeg';
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,type,.96));
+  if(!blob||blob.type!==type) throw Error('No se pudo generar la imagen de '+floor.name);
+  const result={w:canvas.width,h:canvas.height,bytes:new Uint8Array(await blob.arrayBuffer())};
+  canvas.width=canvas.height=1;return result;
+}
+function filename(s){return s.normalize('NFC').replace(/[^\p{L}\p{N}_-]+/gu,'_').slice(0,70)}
+const expDlg=$('exportDialog'), list=$('floorSelection'),download=$('download');
+function updateExport(){
+  const count=list.querySelectorAll('input:checked').length;
+  const pdf=$('format').value==='pdf';
+  download.disabled=!count;
+  $('markAll').textContent=count===state.floors.length?'Desmarcar todos':'Seleccionar todos';
+  $('expHelp').textContent=!count?'Selecciona al menos un piso.':pdf?'Un PDF con una página por piso.':count>1?'Un ZIP con una imagen por piso.':'Una imagen del piso seleccionado.';
+}
+btnExportStateEl.onclick=()=>{
+  list.replaceChildren();$('expStore').textContent=current+' · '+stores[current];
+  state.floors.forEach((f,i)=>{
+    const line=document.createElement('label'),input=document.createElement('input');
+    input.type='checkbox';input.value=i;input.checked=f.id===state.activeFloorId;
+    const name=document.createElement('span'), counts=document.createElement('small');
+    name.textContent=f.name; counts.textContent=f.posList.length+' POS · '+f.elementList.length+' elem.';
+    line.append(input,name,counts);list.append(line);
+  });
+  updateExport();expDlg.showModal();
+};
+list.onchange=$('format').onchange=updateExport;
+$('markAll').onclick=()=>{
+  const all=!!list.querySelector('input:not(:checked)');
+  list.querySelectorAll('input').forEach(x=>x.checked=all);updateExport();
+};
+$('cancelExport').onclick=()=>expDlg.close();
+expDlg.oncancel=e=>{if(exporting)e.preventDefault()};
+download.onclick=async()=>{
+  const indices=[...list.querySelectorAll('input:checked')].map(x=>Number(x.value));
+  if(!indices.length||exporting)return;
+  exporting=true;$('exportControls').disabled=true;
+  const format=$('format').value,base='Mapa_POS_'+current+'_'+filename(stores[current]),files=[];
+  try{
+    for(const i of indices){
+      const f=state.floors[i];download.textContent='Generando '+(files.length+1)+' de '+indices.length+'…';
+      files.push({...await paintFloor(f,format),name:base+'_'+(i+1)+'_'+filename(f.name)+'.'+format});
+    }
+    const pdf=format==='pdf',many=files.length>1;
+    const blob=pdf?makePDF(files):many?makeZIP(files):new Blob([files[0].bytes],{type:format==='png'?'image/png':'image/jpeg'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download=pdf?base+'.pdf':many?base+'.zip':files[0].name;
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);expDlg.close();
+  }catch(err){alert('No se pudo exportar. '+err.message)}
+  finally{exporting=false;download.textContent='Descargar';$('exportControls').disabled=false}
+};
+
     const picker = document.getElementById("store");
     const statusEl = document.getElementById("sync");
     const reloadEl = document.getElementById("reload");
@@ -1423,13 +1658,10 @@
     }
 
     function controls() {
-      const locked = !current || loading || conflict;
-      document.getElementById("summaryPanel").hidden = !current;
-      if (!current) floorInfoTextEl.textContent = "";
+      const locked = !current || loading || conflict || reading;
       picker.disabled = loading || writing || reading || !Object.keys(stores).length;
       document.querySelectorAll(".actions > button, #btnSave").forEach(b => b.disabled = locked);
-      btnExportStateEl.disabled = !current || loading;
-      btnUploadBgEl.disabled = locked || reading;
+      btnExportStateEl.disabled = $("btnSave").disabled = !current || loading || reading;
       document.querySelector("main").inert = locked;
       document.querySelector("footer").inert = locked;
       reloadEl.hidden = loading || writing || !(conflict || dirty || (!current && picker.value) || !Object.keys(stores).length);
@@ -1438,7 +1670,7 @@
 
     async function request(path, body) {
       const headers = {"X-Mapa":"1"};
-      headers.Authorization = "Bearer " + accessKey;
+
       const res = await fetch(path, {method: body === undefined ? "GET" : "PUT",
         body, headers, cache:"no-store", signal:AbortSignal.timeout(45000)});
       if (!res.ok) {
@@ -1451,8 +1683,8 @@
     }
 
     async function loadStore(id) {
-      if (loading || writing || reading || activeDrag) { picker.value = current; return; }
-      if (dirty && !confirm("Hay cambios sin guardar en " + stores[current] + ". ¿Descartarlos y cargar la versión de la nube? Puedes cancelar y exportar una copia.")) {
+      if (loading || writing || reading || activeDrag || exporting || document.querySelector(".modal-backdrop.show")) { picker.value = current; return; }
+      if (dirty && !confirm("Hay cambios sin guardar en " + stores[current] + ". ¿Descartarlos y cargar la versión de la nube? Puedes cancelar y guardar una copia JSON con 💾.")) {
         picker.value = current;
         return;
       }
@@ -1487,6 +1719,7 @@
         posIconCfg = {...DEFAULT_POS_ICON_CFG, ...loaded.icons};
         plans = photos;
         dirty = conflict = migrating = false;
+        summaryPanelEl.classList.remove("open");
         clearAllPosFiltersToShow();
         elementFilters = {type:"ALL",estado:"ALL"};
         elementFilterTypeEl.value = elementFilterEstadoEl.value = "ALL";
@@ -1509,7 +1742,7 @@
 
     async function persist() {
       const id = current;
-      const doc = {icons:{...posIconCfg},floors:structuredClone(state.floors.map(f=>({...f,background:null})))};
+      const doc = structuredClone({icons:{...posIconCfg},floors:state.floors.map(f=>({...f,background:null}))});
       const snapshots = state.floors.map(f=>f.background);
       const nextPlans = new Map();
       for (const [n,f] of doc.floors.entries()) {
@@ -1555,8 +1788,8 @@
       } catch (e) {
         dirty = true;
         conflict = e.code === 409;
-        syncStatus(conflict ? "Otra versión en la nube. Exporta tu copia antes de recargar." :
-          "Sin guardar. " + (e.code ? e.message : "Revisa tu conexión.") + " Pulsa 💾 para reintentar.",true);
+        syncStatus(conflict ? "Otra versión en la nube. Guarda un JSON con 💾 antes de recargar." :
+          "Sin guardar. " + (e.code ? e.message : "Revisa tu conexión.") + " Pulsa 💾 y elige Guardar ahora en la nube.",true);
       } finally {
         writing = false;
         controls();
@@ -1571,7 +1804,7 @@
         const result = await request(endpoint(id)+"?revision");
         if (current !== id || revision !== old || loading || writing || dirty || reading) return;
         if (result.revision !== old) {
-          if (activeDrag || currentTooltip || document.querySelector(".show,[contenteditable=true]")) {
+          if (activeDrag || currentTooltip || document.querySelector(".show,[contenteditable=true],dialog[open]")) {
             syncStatus("Cambios en otro dispositivo. Se actualizará al cerrar el panel.",true);
           } else await loadStore(id);
         } else if (statusEl.textContent.startsWith("Sin conexión")) syncStatus("Sincronizado");
@@ -1590,18 +1823,18 @@
       }
     }
 
-    migrateEl.onclick = () => {
+    migrateEl.onclick = async () => {
       if (!legacy || revision || dirty || writing || loading || reading) return;
       const n = legacy.floors.reduce((sum,f)=>sum+(f.posList?.length||0),0);
       if (!confirm("Este navegador tiene un mapa anterior con " + legacy.floors.length + " pisos y " + n +
           " POS. ¿Subirlo a " + current + " · " + stores[current] + "? La copia local se conservará.")) return;
-      state = normalizeLoadedState(structuredClone(legacy));
-      for (const f of state.floors) {
-        for (const p of f.posList) { p.number = String(p.number); p.factura = !!p.factura; }
-        for (const e of f.elementList) e.type ||= e.elementType || e.tipo;
-      }
-      migrating = true;
-      posIconCfg = loadPosIconConfig();
+      reading=true;controls();
+      try {
+        state=await readBackup({...legacy,icons:loadPosIconConfig()});
+        posIconCfg={...state.icons};
+        migrating=true;
+      } catch(err) {alert(err.message);return}
+      finally {reading=false;controls()}
       syncConfigUIFromState();
       renderFloorTabs();
       renderMap();
@@ -1610,7 +1843,7 @@
 
     picker.onchange = () => loadStore(picker.value);
     reloadEl.onclick = () => picker.value ? loadStore(picker.value) : location.reload();
-    document.getElementById("btnSave").onclick = saveState;
+
     window.addEventListener("beforeunload", e => {
       if (dirty || writing || reading) { e.preventDefault(); e.returnValue = ""; }
     });
@@ -1623,6 +1856,7 @@
       state = defaultState();
       controls();
       try {
+        stores = await request("/api/stores");
         for (const [id,name] of Object.entries(stores)) picker.add(new Option(id+" · "+name,id));
         await findLegacy();
         controls();
@@ -1635,35 +1869,5 @@
         controls();
       }
     }
-    let accessKey = "";
-    const login = document.getElementById("login");
-    const keyInput = document.getElementById("key");
-    const accessError = document.getElementById("accessError");
-    login.addEventListener("cancel",e=>e.preventDefault());
-    login.showModal();
-    document.getElementById("accessForm").onsubmit = async event => {
-      event.preventDefault();
-      accessKey = keyInput.value.trim();
-      accessError.textContent = "";
-      const submit = document.getElementById("submitKey");
-      submit.disabled = true;
-      submit.textContent = "Verificando…";
-      try {
-        if (!/^[a-zA-Z0-9_-]{16,80}$/.test(accessKey)) throw Object.assign(new Error("Clave incorrecta."),{code:401});
-        stores = await request("/api/stores");
-        keyInput.value = "";
-        login.close();
-        await initApp();
-      } catch(e) {
-        accessKey = "";
-        accessError.textContent = e.code === 401 ? e.message : "No se pudo conectar. Inténtalo otra vez.";
-        keyInput.select();
-      } finally {
-        submit.disabled = false;
-        submit.textContent = "Ingresar";
-      }
-    };
-    document.getElementById("logout").onclick = () => {
-      if (!writing && !reading && !dirty) location.reload();
-      else syncStatus("Hay cambios pendientes. Guarda antes de salir.",true);
-    };
+    initApp();
+  

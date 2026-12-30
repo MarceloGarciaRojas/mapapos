@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mapa POS Tienda</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="/parislogo.png">
+  <link rel="icon" href="/mapa.svg">
   <style>
     :root {
       --bg-main: #f3f4f6;
@@ -874,55 +874,91 @@
       cursor: pointer;
       color: var(--text-muted);
     }
-    #login {width:min(390px,92vw);padding:28px;border:1px solid #dbe4f0;border-radius:20px;color:var(--text-main);box-shadow:0 20px 70px #17357426}
-    #login::backdrop {background:#e7eff9d9;backdrop-filter:blur(6px)}
-    #login h2 {margin:0 0 6px;font-size:22px}
-    #login p {font-size:14px;color:#526174;margin:0 0 24px}
-    #login label {font-size:13px;font-weight:600}
-    #login input {width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid #9aacbf;margin:6px 0}
-    #login button {width:100%;justify-content:center;padding:11px}
-    #accessError {min-height:24px;font-size:13px;color:#b42318}
-    #logout {background:none;border:0;color:#405b87;cursor:pointer;text-decoration:underline}
-    .app-header {gap: 12px;flex-wrap:wrap}
-    .app-title {flex-shrink:0}
-    .top-right {flex:1 1 680px;flex-wrap:wrap;justify-content:flex-end;gap:8px}
-    .stats {align-items:center;justify-content:flex-end}
-    .actions {position:relative}
-    #store {min-width:182px;max-width:100%;font:600 13px system-ui;border:1px solid #93b7fd;border-radius:20px;background:#eff6ff;color:#1846a1;padding:6px 10px;cursor:pointer}
-    #sync {font-size:12px;color:#146449}
-    #sync.warn {color:#b42318}
-    button:disabled {opacity:.56;cursor:default;box-shadow:none}
-    [hidden] {display:none!important}
-    .floor-tabs {flex-wrap:wrap;gap:6px}
-    .floor-tabs>div {flex-wrap:wrap}
-    .pos-icon,.element-icon {touch-action:none}
-    .map-inner.placeholder>span {text-align:center}
-    .app-shell {height:100dvh;min-height:540px}
-    @media(max-width:800px){
-      .app-shell {padding:5px;gap:6px;min-height:720px}
-      .app-header {padding:10px;gap:8px}
-      .app-title {flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}
-      .app-title h1 {font-size:16px}
-      .app-title span.badge {align-self:center}
-      .actions,.stats,.top-right {justify-content:flex-start;gap:5px}
-      .actions button,.stat-chip {padding:6px 8px;font-size:11px}
-      #store {order:-1}
-      .filter-panel,.config-panel,.search-panel {position:fixed;top:12px;right:12px;max-height:80dvh;overflow:auto}
-      .summary-panel {max-height:55%;overflow:auto}
-    }
+.app-header {display:grid;grid-template-columns:auto 1fr;gap:12px 24px;backdrop-filter:none}
+.top-right {display:contents}
+.stats {justify-content:flex-end;align-items:center}
+.actions {grid-column:1/-1;justify-content:flex-start;border-top:1px solid #eef2f7;padding-top:9px}
+#store,#format {border:1px solid #c7d5ed;background:white;font:600 13px system-ui;color:#133b75;padding:8px 9px;border-radius:9px;max-width:100%;cursor:pointer}
+#store {order:-2;background:#eff6ff;border-color:#bfdbfe}
+#btnUploadBg {order:-1}
+#sync {font-size:12px;color:#047857;font-weight:600}
+#sync.warn {color:#b45309}
+[hidden] {display:none!important}
+button:disabled,select:disabled {opacity:.54;cursor:default!important;box-shadow:none!important}
+button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-offset:2px}
+#exportDialog {width:400px;max-width:94vw;max-height:94dvh;border-radius:18px;border:none;padding:22px;color:var(--text-main);box-shadow:0 20px 64px #17255438;font-size:14px}
+#exportDialog::backdrop {background:#0f23465c;backdrop-filter:blur(3px)}
+#exportControls {border:0;padding:0;margin:0;min-inline-size:0}
+#expTitle {font-size:20px;margin:0}
+#expStore {font-size:13px;color:var(--accent);font-weight:600;margin:4px 0 20px}
+#format {width:100%;display:block;margin:6px 0 17px;color:var(--text-main)}
+.exp-row,#floorSelection label {display:flex;align-items:center;gap:9px;justify-content:space-between}
+#markAll {border:0;background:none;color:var(--accent);font-weight:600;cursor:pointer;font-size:12px}
+#floorSelection {max-height:32dvh;overflow:auto;border:1px solid #dbe3ee;border-radius:10px;margin:7px 0 12px}
+#floorSelection label {padding:10px;cursor:pointer}
+#floorSelection label+label {border-top:1px solid #e6edf5}
+#floorSelection label:has(:checked){background:#eff6ff}
+#floorSelection span {flex:1;overflow-wrap:anywhere}
+#floorSelection input {accent-color:var(--accent);width:16px;height:16px;margin:0}
+#exportDialog small {color:#53627b;font-size:12px}
+#expHelp {font-size:13px;margin:0 0 4px}
+#exportDialog .modal-footer {margin-top:20px}
+.modal-backdrop {z-index:11000}
+.map-area {display:flex;align-items:center;justify-content:center;min-height:0;overflow:auto}
+.map-inner {flex:none;overflow:visible}
+.map-inner img {width:100%;height:100%;object-fit:contain}
+.pos-icon,.element-icon {touch-action:none}
+.floor-tab-list {flex-wrap:nowrap;overflow:auto}
+.floor-tab {white-space:nowrap}
+.floor-tabs>div:last-child {flex-shrink:0}
+#summaryToggle {display:none}
+@media(max-width:1000px){
+  .app-shell {height:100dvh;min-height:540px;padding:6px;gap:6px}
+  .app-header {display:flex;flex-wrap:wrap;padding:10px;gap:8px}
+  .app-title {flex-direction:row;align-items:center;gap:10px}
+  .app-title h1 {font-size:16px}
+  .stats,.actions {width:100%;justify-content:flex-start;gap:5px}
+  .stat-chip {font-size:11px;padding:4px 6px;gap:4px}
+  .stats {font-size:11px}
+  .actions button {font-size:11px;padding:6px 9px}
+  #store {flex:1 0 190px;font-size:12px}
+  .floor-tabs {flex-direction:column;align-items:stretch;gap:6px}
+  .floor-tabs>div:last-child {justify-content:center}
+  .summary-panel {top:8px;left:8px;display:none}
+  .summary-panel.open {display:block}
+  #summaryToggle {display:inline;border:none;background:none;color:var(--accent);font-weight:600;cursor:pointer}
+  .map-header {gap:8px;align-items:center}
+  .config-panel,.filter-panel,.search-panel {top:12px!important;right:10px!important;max-height:90dvh;overflow:auto}
+}
+@media(max-width:570px){
+  .app-title span.badge {display:none}
+  .app-title h1 {font-size:14px}
+  .stats {display:contents}
+  .stat-chip {order:1;flex:1;justify-content:center;font-size:10px}
+  .actions {order:2;gap:4px}
+  .app-header {gap:6px 4px;padding:8px}
+  #store {flex:1 0 100%}
+  .actions button {padding:6px 7px}
+  .map-header {font-size:11px}
+  #sync {font-size:11px}
+  .floor-tabs button {font-size:11px;padding:6px 8px}
+}
+#backup {width:min(410px,94vw);max-height:94dvh;padding:22px;border:none;border-radius:18px;color:#172541;box-shadow:0 20px 64px #17255438}
+#backup::backdrop {background:#0f23465c;backdrop-filter:blur(3px)}
+#backupTitle {margin:0;font-size:20px}
+#backupStore {font-size:13px;color:var(--accent);font-weight:600;margin:4px 0 18px}
+#backup>button {font:600 14px system-ui;border:1px solid #dce4f0;display:block;width:100%;text-align:left;border-radius:12px;background:white;padding:12px;cursor:pointer;color:#173466;margin-top:8px}
+#backup>button:enabled:hover {border-color:#80a9f8;background:#eff6ff}
+#backup small {display:block;color:#526174;font:400 12px system-ui;margin-top:3px}
+#backupInfo {font-size:13px;color:#94420e}
+#backupInfo:empty {display:none}
+#summaryPanel {max-height:calc(100% - 24px);top:12px;overflow:auto}
+.map-area {overflow:hidden}
+.map-inner {max-width:calc(100% - 24px);max-height:calc(100% - 24px)}
+.app-shell {height:100dvh;min-height:560px}
   </style>
 </head>
 <body>
-  <dialog id="login" aria-labelledby="accessTitle">
-    <form id="accessForm">
-      <h2 id="accessTitle">Mapa de POS Paris</h2>
-      <p>Accede a los planos de las tiendas.</p>
-      <label for="key">Clave de acceso</label>
-      <input type="password" id="key" maxlength="80" required autocomplete="current-password" autofocus>
-      <div id="accessError" role="alert"></div>
-      <button id="submitKey" class="btn-primary" type="submit">Ingresar</button>
-    </form>
-  </dialog>
   <div class="app-shell">
     <header class="app-header">
       <div class="app-title">
@@ -932,8 +968,7 @@
 
       <div class="top-right">
         <div class="stats">
-          <button class="btn-save" id="btnSave" type="button" title="Guardar en la nube" aria-label="Guardar en la nube">💾</button>
-          <button id="logout" type="button">Salir</button>
+          <button class="btn-save" id="btnSave" type="button" title="Guardar o cargar datos · JSON y nube" aria-label="Guardar o cargar datos · JSON y nube">💾</button>
           <span id="sync" role="status">Cargando tiendas…</span>
           <button id="reload" class="btn-small" hidden>Recargar</button>
           <button id="migrate" class="btn-small" hidden>Subir mapa anterior</button>
@@ -1026,7 +1061,7 @@
       <div class="map-panel">
         <div class="map-header">
           <span class="floor-name" id="currentFloorLabel">Mapa de tienda</span>
-          <span id="floorInfoText">Selecciona una tienda para comenzar.</span>
+          <button id="summaryToggle">Resumen</button><span id="floorInfoText">Selecciona una tienda para comenzar.</span>
         </div>
 
         <div class="map-area">
@@ -1268,6 +1303,29 @@
     </div>
   </div>
 
+  <dialog id="exportDialog" aria-labelledby="expTitle">
+<fieldset id="exportControls">
+  <h2 id="expTitle">Exportar planos</h2>
+  <div id="expStore"></div>
+  <label for="format">Formato</label>
+  <select id="format"><option value="pdf">PDF · Documento</option><option value="jpg">JPG · Imagen</option><option value="png">PNG · Imagen sin pérdida</option></select>
+  <div class="exp-row"><strong>Pisos</strong><button type="button" id="markAll"></button></div>
+  <div id="floorSelection"></div>
+  <p id="expHelp"></p>
+  <small>Se incluyen todos los POS y elementos, sin aplicar los filtros de pantalla.</small>
+  <div class="modal-footer"><button class="btn-ghost" id="cancelExport">Cancelar</button><button class="btn-primary" id="download">Descargar</button></div>
+</fieldset>
+</dialog>
+<dialog id="backup" aria-labelledby="backupTitle">
+  <h2 id="backupTitle">Guardar o cargar</h2>
+  <div id="backupStore"></div>
+  <button id="saveCloud">Guardar ahora en la nube<small>Los cambios también se guardan automáticamente.</small></button>
+  <button id="saveJSON">Guardar archivo JSON<small>Descarga todos los pisos, planos, POS y elementos.</small></button>
+  <button id="loadJSON">Cargar archivo JSON<small>Revisa el respaldo antes de reemplazar esta tienda.</small></button>
+  <input id="backupFile" type="file" accept=".json,application/json" hidden>
+  <p role="status" id="backupInfo"></p>
+  <div class="modal-footer"><button class="btn-ghost" id="cancelBackup">Cerrar</button></div>
+</dialog>
   <script src="/app.js" defer></script>
 </body>
 </html>

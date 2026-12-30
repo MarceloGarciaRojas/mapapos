@@ -14,21 +14,16 @@ const DB = {
   },
   batch(items) { sqlite.exec("BEGIN"); try {const r=items.map(i=>i.run()); sqlite.exec('COMMIT');return r;} catch(e){sqlite.exec("ROLLBACK");throw e;} }
 };
-const token = crypto.randomUUID();
-const digest = Buffer.from(await crypto.subtle.digest("SHA-256",Buffer.from(token))).toString("hex");
-sqlite.prepare("INSERT INTO access_keys VALUES (?)").run(digest);
 const host='https://mapapos.test';
 async function api(id,body,expected=200,extra={}) {
   const response=await worker.fetch(new Request(host+'/api/stores'+(id?'/'+id:''),{
-    method:body?'PUT':'GET',headers:{Authorization:'Bearer '+token,Origin:host,'X-Mapa':'1',...extra},
+    method:body?'PUT':'GET',headers:{Origin:host,'X-Mapa':'1',...extra},
     body:body && (typeof body==='string'?body:JSON.stringify(body))
   }),{DB});
   const data=await response.text();
   assert.equal(response.status,expected,data.slice(0,200));
   return response.headers.get('Content-Type').includes('json')?JSON.parse(data):data;
 }
-await api('10',null,401,{Authorization:''});
-await api('10',null,401,{Authorization:'Bearer '+crypto.randomUUID()});
 assert.equal(Object.keys(await api('')).length,48);
 await api('999',null,404);
 await api('10',{},403,{Origin:'https://other.test'});

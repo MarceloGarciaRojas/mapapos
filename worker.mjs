@@ -80,13 +80,6 @@ async function save(req, db, store) {
 }
 
 async function api(req, env, url) {
-  const token = req.headers.get("Authorization")?.match(/^Bearer ([a-zA-Z0-9_-]{16,80})$/)?.[1];
-  if (!token) return error("Ingresa la clave de acceso.",401);
-  const hash = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
-  const digest = Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
-  if (!await env.DB.prepare("SELECT 1 FROM access_keys WHERE digest=?").bind(digest).first()) {
-    return error("Clave incorrecta.",401);
-  }
   if (url.pathname === "/api/stores" && req.method === "GET") return json(stores);
   const match = /^\/api\/stores\/(\d+)(?:\/plans\/([^/]+)\/(\d+))?$/.exec(url.pathname);
   if (!match || !Object.hasOwn(stores,match[1])) return error("Tienda inválida",404);
@@ -94,7 +87,6 @@ async function api(req, env, url) {
   if (req.method === "PUT" && (req.headers.get("Origin") !== url.origin ||
       req.headers.get("X-Mapa") !== "1")) return error("Origen inválido",403);
   if (+req.headers.get("Content-Length") > 1600000) return error("Carga demasiado grande",413);
-
   const db = env.DB;
   if (key) return plan(req, db, store, key, part);
   if (req.method === "PUT") return save(req,db,store);
