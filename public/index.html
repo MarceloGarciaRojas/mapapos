@@ -913,12 +913,20 @@
   .stat-name {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   .stat-chip {padding:5px 7px}
 }
+/* El indicador del disquete conserva el estado sin desplazar los controles. */
+.save-status:not(:hover):not(:focus-within) #sync:not(.warn) {
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)
+}
 @media(max-width:1440px) {
-  .save-status:not(:hover):not(:focus-within) #sync:not(.warn) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #store {max-width:202px}
 }
-@media(min-width:1441px) {
-  .save-status:hover #sync:not(.warn),.save-status:focus-within #sync:not(.warn) {position:static;transform:none;padding:0;white-space:nowrap;max-width:120px;background:none;box-shadow:none}
+@media(min-width:1551px) {
+  .app-header {gap:9px}
+  .stat-chip {padding-inline:6px;font-size:11px}
+}
+@media(min-width:1281px) and (max-width:1320px) {
+  .app-header,.actions,.stats {gap:5px}
+  .quick-tools > button,.actions > button {padding-inline:8px}
 }
 @media(max-width:1280px) {
   .app-header {padding:6px 9px;gap:7px}
@@ -1055,7 +1063,7 @@ button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-off
       <div class="top-right">
         <div class="stats">
           <div class="save-status">
-          <button class="btn-save" id="btnSave" type="button" title="Guardar o cargar datos · JSON y nube" aria-label="Guardar o cargar datos · JSON y nube">💾</button>
+          <button class="btn-save" id="btnSave" aria-describedby="sync" type="button" title="Guardar o cargar datos · JSON y nube" aria-label="Guardar o cargar datos · JSON y nube">💾</button>
           <span id="sync" role="status">Cargando tiendas…</span>
           </div>
           <button id="reload" class="btn-small" hidden>Recargar</button>
