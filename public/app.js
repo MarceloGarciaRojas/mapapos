@@ -302,7 +302,7 @@
 
       if (!floor.background) {
         mapInnerEl.classList.add("placeholder");
-        mapInnerEl.innerHTML = "<span>Sube el plano del piso para comenzar.</span>";
+        mapInnerEl.textContent = editMode ? "Sube el plano del piso para comenzar." : "Este piso aún no tiene plano.";
       } else {
         const img = document.createElement("img");
         img.onload=fitMap;
@@ -409,6 +409,42 @@
     const selectedItems = new Set();
     let selecting = false;
 
+    // Nunca se guarda en la tienda, en un respaldo ni en el navegador.
+    let editMode = false;
+    const modeSwitch = document.getElementById("modeSwitch");
+
+    function applyMode(enabled) {
+      editMode = enabled;
+      document.body.classList.toggle("edit-mode", enabled);
+      modeSwitch.setAttribute("aria-checked", String(enabled));
+      modeSwitch.title = enabled ? "Volver a visualizar" : "Activar edición";
+      multiButton.title = enabled ? "Seleccionar varios POS y elementos" : "Activa Edición para seleccionar varios";
+      closeCurrentTooltip();
+      for (const panel of [filterPanelEl, elementFilterPanelEl, configPanelEl, searchPanelEl]) {
+        panel.classList.remove("show");
+      }
+      if (!enabled) {
+        if (groupDialog.open) groupDialog.close();
+        if (selecting) setSelecting(false);
+        closeModal();
+        closeElementModal();
+      }
+      controls();
+      if (current) {
+        renderFloorTabs();
+        renderMap();
+      }
+    }
+
+    modeSwitch.onclick = () => {
+      if (!current || activeDrag || loading || writing || reading || conflict) return;
+      applyMode(!editMode);
+    };
+    // El historial también puede restaurar la página completa sin ejecutar initApp.
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) applyMode(false);
+    });
+
     function updateSelection() {
       moveGroup.disabled = !selectedItems.size;
       document.getElementById("groupCount").textContent = selectedItems.size;
@@ -443,6 +479,7 @@
     }
 
     multiButton.onclick = () => {
+      if (!editMode) return;
       if (selecting) { setSelecting(false); return; }
       if (!current || loading || writing || reading || activeDrag || conflict) return;
       if (state.floors.length < 2) return alert("Agrega otro piso para poder mover la selección.");
@@ -459,6 +496,7 @@
     });
 
     moveGroup.onclick = () => {
+      if (!editMode) return;
       if (!selecting || !selectedItems.size) return;
       const source = getActiveFloor();
       const pos = source.posList.filter(item => selectedItems.has(item)).length;
@@ -488,6 +526,7 @@
     }
 
     document.getElementById("confirmGroup").onclick = async () => {
+      if (!editMode) return;
       const source = getActiveFloor();
       const target = state.floors.find(f => f.id === groupTarget.value);
       if (!selecting || !target || source === target || !selectedItems.size || writing || loading || conflict) return;
@@ -500,6 +539,26 @@
     };
 
     function makeDraggable(el, obj, onQuickClick) {
+      function bringToFront() {
+        closeCurrentTooltip();
+        mapInnerEl.querySelector(".map-front")?.classList.remove("map-front");
+        el.classList.add("map-front");
+      }
+      if (!editMode) {
+        // En Visualizar no se registran eventos de arrastre ni se modifican coordenadas.
+        el.setAttribute("role","button");
+        el.tabIndex = 0;
+        el.setAttribute("aria-label", el.dataset.posId ? "POS " + obj.number : obj.type);
+        const inspect = () => { bringToFront(); onQuickClick(); };
+        el.addEventListener("click", e => { e.stopPropagation(); inspect(); });
+        el.addEventListener("keydown", e => {
+          if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
+            e.preventDefault();
+            inspect();
+          }
+        });
+        return;
+      }
       if (selecting) {
         el.setAttribute("role","checkbox");
         el.setAttribute("aria-label",el.dataset.posId ? "POS " + obj.number : obj.type);
@@ -523,10 +582,8 @@
       function onPointerDown(e) {
         if (e.target.closest(".pos-tooltip") || e.target.tagName === "BUTTON") return;
 
-        // Sólo cambia el orden visual en este plano, sin guardar una edición.
-        closeCurrentTooltip();
-        mapInnerEl.querySelector(".map-front")?.classList.remove("map-front");
-        el.classList.add("map-front");
+        if (!editMode) return;
+        bringToFront();
 
         const rect = mapInnerEl.getBoundingClientRect();
         const elRect = el.getBoundingClientRect();
@@ -549,7 +606,7 @@
       }
 
       function onPointerMove(e) {
-        if (!activeDrag || activeDrag.el !== el) return;
+        if (!editMode || !activeDrag || activeDrag.el !== el) return;
         const drag = activeDrag;
         const { rect, obj, offsetX, offsetY } = drag;
 
@@ -667,6 +724,7 @@
     }
 
     function movePosToFloor(pos) {
+      if (!editMode) return;
       const sourceFloor = getActiveFloor();
       if (!sourceFloor) return;
 
@@ -691,6 +749,7 @@
     }
 
     function moveElementToFloor(element, tipoLabel) {
+      if (!editMode) return;
       const sourceFloor = getActiveFloor();
       if (!sourceFloor) return;
 
@@ -731,7 +790,9 @@
         </div>
       `;
 
+      if (!editMode) tooltip.querySelector(".pos-tooltip-actions").remove();
       placeTooltip(el, tooltip);
+      if (!editMode) return;
 
       const btnEdit = tooltip.querySelector('[data-action="edit"]');
       const btnMove = tooltip.querySelector('[data-action="move"]');
@@ -791,7 +852,9 @@
         </div>
       `;
 
+      if (!editMode) tooltip.querySelector(".pos-tooltip-actions").remove();
       placeTooltip(el, tooltip);
+      if (!editMode) return;
 
       const btnEdit = tooltip.querySelector('[data-action="edit"]');
       const btnMove = tooltip.querySelector('[data-action="move"]');
@@ -831,6 +894,7 @@
     btnUploadBgEl.addEventListener("click", () => bgUploaderEl.click());
 
     bgUploaderEl.addEventListener("change", e => {
+      if (!editMode) return;
       const file = e.target.files[0];
       if (!file) return;
       if (file.size > 27 * 1024 * 1024 || !/^image\/(png|jpeg|webp|gif|avif|bmp|svg\+xml)$/i.test(file.type)) {
@@ -846,7 +910,7 @@
       reader.onload = async ev => {
         try {
           await verifyImage(ev.target.result);
-          if (!state.floors.includes(floor)) return;
+          if (!editMode || !state.floors.includes(floor)) return;
           floor.background = ev.target.result;
           saveState();
           renderMap();
@@ -859,6 +923,7 @@
     });
 
     function openModal(pos) {
+      if (!editMode) return;
       if (pos) {
         editingPosId = pos.id;
         modalTitleEl.textContent = "Editar POS";
@@ -901,6 +966,7 @@
     modalBackdrop.addEventListener("click", e => { if (e.target === modalBackdrop) closeModal(); });
 
     btnCreatePos.addEventListener("click", e => {
+      if (!editMode) return;
       e.preventDefault();
       const brand = brandSelectEl.value;
       const number = numberInputEl.value.trim();
@@ -948,6 +1014,7 @@
     });
 
     function openElementModal(element) {
+      if (!editMode) return;
       if (element) {
         editingElementId = element.id;
         elementModalTitleEl.textContent = "Editar elemento";
@@ -979,6 +1046,7 @@
     elementModalBackdrop.addEventListener("click", e => { if (e.target === elementModalBackdrop) closeElementModal(); });
 
     btnCreateElement.addEventListener("click", e => {
+      if (!editMode) return;
       e.preventDefault();
       const type = elementTypeSelectEl.value;
       const enabled = elementEnabledCheckEl.checked;
@@ -1269,6 +1337,42 @@
       searchPanelEl.classList.remove("show");
     }
 
+    const searchKind = document.getElementById("searchKind");
+    const elementMatches = document.getElementById("elementMatches");
+    function refreshSearch() {
+      const type = searchKind.value;
+      const isPos = type === "POS";
+      document.getElementById("numberSearch").hidden = !isPos;
+      elementMatches.hidden = isPos;
+      elementMatches.replaceChildren();
+      if (isPos) return;
+
+      for (const floor of state.floors) {
+        const matches = floor.elementList.filter(item => item.type.toUpperCase() === type);
+        if (!matches.length) continue;
+        const btn = document.createElement("button");
+        btn.className = "btn-small";
+        btn.textContent = floor.name + " · " + matches.length;
+        btn.onclick = () => {
+          elementFilters = {type:"ALL",estado:"ALL"};
+          elementFilterTypeEl.value = elementFilterEstadoEl.value = "ALL";
+          state.activeFloorId = floor.id;
+          renderFloorTabs();
+          renderMap();
+          const ids = new Set(matches.map(item => item.id));
+          for (const icon of mapInnerEl.querySelectorAll(".element-icon")) {
+            if (!ids.has(icon.dataset.elementId)) continue;
+            icon.classList.add("highlight");
+            setTimeout(() => icon.classList.remove("highlight"), 5000);
+          }
+          searchPanelEl.classList.remove("show");
+        };
+        elementMatches.appendChild(btn);
+      }
+      if (!elementMatches.children.length) elementMatches.textContent = "No hay coincidencias en esta tienda.";
+    }
+    searchKind.onchange = refreshSearch;
+
     btnPosSearchEl.addEventListener("click", (e) => {
       e.stopPropagation();
       filterPanelEl.classList.remove("show");
@@ -1277,6 +1381,8 @@
 
       searchPanelEl.classList.toggle("show");
       if (searchPanelEl.classList.contains("show")) {
+        searchKind.value = "POS";
+        refreshSearch();
         setTimeout(() => posSearchInputEl.focus(), 0);
       }
     });
@@ -1297,6 +1403,7 @@
 
     // ===== Configuración POS =====
     btnPosConfigEl.addEventListener("click", (e) => {
+      if (!editMode) return;
       e.stopPropagation();
       filterPanelEl.classList.remove("show");
       elementFilterPanelEl.classList.remove("show");
@@ -1314,6 +1421,7 @@
     });
 
     btnCfgApplyEl.addEventListener("click", (e) => {
+      if (!editMode) return;
       e.preventDefault();
       posIconCfg.midField = cfgPosMidFieldEl.value;
       posIconCfg.iconSize = cfgPosIconSizeEl.value;
@@ -1396,6 +1504,7 @@
 
     // Pisos
     btnAddFloorEl.addEventListener("click", () => {
+      if (!editMode) return;
       if(state.floors.length>=100)return alert("Máximo 100 pisos por tienda.");
       const newId = uuid();
       const n = state.floors.length + 1;
@@ -1407,6 +1516,7 @@
     });
 
     btnEditFloorEl.addEventListener("click", () => {
+      if (!editMode) return;
       const floor = getActiveFloor();
       if (!floor) return;
 
@@ -1428,7 +1538,7 @@
         activeTab.removeEventListener("blur", onBlur);
         activeTab.removeEventListener("keydown", onKeyDown);
 
-        if (!commit) { activeTab.textContent = originalName; return; }
+        if (!editMode || !commit) { activeTab.textContent = originalName; return; }
         const nuevoNombre = activeTab.textContent.trim().slice(0,200);
         if (!nuevoNombre) { activeTab.textContent = originalName; return; }
         floor.name = nuevoNombre;
@@ -1448,6 +1558,7 @@
     });
 
     btnDeleteFloorEl.addEventListener("click", () => {
+      if (!editMode) return;
       if (state.floors.length <= 1) { alert("Debe existir al menos un piso."); return; }
 
       let message = "Elige el número de piso a eliminar:\n";
@@ -1488,9 +1599,10 @@ const $=id=>document.getElementById(id);
 let exporting=false;
 const backup=$('backup'),fileInput=$('backupFile');
 $('btnSave').onclick=()=>{
+  $('backupTitle').textContent=editMode?'Guardar o cargar':'Descargar respaldo';
   $('backupStore').textContent=current+' · '+stores[current];
-  $('saveCloud').disabled=conflict||writing;
-  $('loadJSON').disabled=conflict||writing||dirty;
+  $('saveCloud').disabled=!editMode||conflict||writing;
+  $('loadJSON').disabled=!editMode||conflict||writing||dirty;
   $('backupInfo').textContent=conflict?'Guarda una copia JSON y recarga la tienda para ver los cambios del otro dispositivo.':
     writing?'Se están guardando los cambios.':dirty?'Hay cambios pendientes. Guárdalos antes de cargar un archivo.':'';
   backup.showModal();
@@ -1556,12 +1668,13 @@ async function readBackup(raw){
 }
 fileInput.onchange=async()=>{
   const file=fileInput.files[0]; fileInput.value='';
-  if(!file||!current||dirty||writing||loading||conflict||reading)return;
+  if(!editMode||!file||!current||dirty||writing||loading||conflict||reading)return;
   reading=true; controls();backup.querySelectorAll('button').forEach(b=>b.disabled=true);
   $('backupInfo').textContent='Revisando el archivo…';
   try{
     const raw=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
     const next=await readBackup(raw);
+    if(!editMode)return;
     const totals=field=>next.floors.reduce((n,f)=>n+f[field].length,0);
     $('backupInfo').textContent='';
     if(!confirm('¿Cargar el respaldo en '+current+' · '+stores[current]+'?\n\n'+next.floors.length+' pisos, '+totals('posList')+' POS y '+totals('elementList')+' elementos.\n\nSe reemplazarán todos los datos de esta tienda en la nube.'))return;
@@ -1774,12 +1887,20 @@ download.onclick=async()=>{
       btnExportStateEl.disabled = $("btnSave").disabled = !current || loading || reading;
       document.querySelector("main").inert = locked;
       document.querySelector("footer").inert = locked || selecting;
-      multiButton.disabled = locked || writing;
+      modeSwitch.disabled = locked || writing;
+      multiButton.disabled = !editMode || locked || writing;
+      for (const button of [btnUploadBgEl,btnOpenModal,btnOpenElementModal,btnPosConfigEl,
+          btnAddFloorEl,btnEditFloorEl,btnDeleteFloorEl,btnCreatePos,btnCreateElement,btnCfgApplyEl]) {
+        button.disabled = locked || !editMode;
+      }
+      $("btnSave").title = editMode ? "Guardar o cargar datos · JSON y nube" : "Descargar respaldo JSON";
+      $("btnSave").setAttribute("aria-label", $("btnSave").title);
       reloadEl.hidden = loading || writing || !(conflict || dirty || (!current && picker.value) || !Object.keys(stores).length);
-      migrateEl.hidden = locked || !legacy || !!revision || dirty || writing || reading;
+      migrateEl.hidden = !editMode || locked || !legacy || !!revision || dirty || writing || reading;
     }
 
     async function request(path, body) {
+      if (body !== undefined && !editMode) throw new Error("Activa Edición para guardar cambios.");
       const headers = {"X-Mapa":"1"};
 
       const res = await fetch(path, {method: body === undefined ? "GET" : "PUT",
@@ -1883,6 +2004,7 @@ download.onclick=async()=>{
     }
 
     async function saveState() {
+      if (!editMode) return;
       if (!current || loading || conflict) return;
       updateStats();
       dirty = true;
@@ -1935,6 +2057,7 @@ download.onclick=async()=>{
     }
 
     migrateEl.onclick = async () => {
+      if (!editMode) return;
       if (!legacy || revision || dirty || writing || loading || reading) return;
       const n = legacy.floors.reduce((sum,f)=>sum+(f.posList?.length||0),0);
       if (!confirm("Este navegador tiene un mapa anterior con " + legacy.floors.length + " pisos y " + n +
@@ -1958,14 +2081,14 @@ download.onclick=async()=>{
     window.addEventListener("beforeunload", e => {
       if (dirty || writing || reading) { e.preventDefault(); e.returnValue = ""; }
     });
-    window.addEventListener("online", () => dirty && !conflict ? saveState() : checkChanges());
+    window.addEventListener("online", () => editMode && dirty && !conflict ? saveState() : checkChanges());
     document.addEventListener("visibilitychange",checkChanges);
     setInterval(checkChanges,30000);
 
     async function initApp() {
       runSelfTests();
       state = defaultState();
-      controls();
+      applyMode(false);
       try {
         stores = await request("/api/stores");
         for (const [id,name] of Object.entries(stores)) picker.add(new Option(id+" · "+name,id));

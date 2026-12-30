@@ -964,7 +964,7 @@
   .quick-tools > button {justify-content:flex-start;min-height:38px;border-radius:9px}
   #btnPosConfig,#btnPosSearch {width:auto;padding:5px 8px;font-size:12px;justify-content:flex-start}
   #btnPosConfig::after {content:"Configurar POS"}
-  #btnPosSearch::after {content:"Buscar POS"}
+  #btnPosSearch::after {content:"Buscar"}
   .wide {display:inline}
   .compact {display:none}
   #sync.warn,.save-status:hover #sync,.save-status:focus-within #sync {position:fixed;top:58px;left:50%;max-width:92vw}
@@ -1085,6 +1085,51 @@ button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-off
       .selecting #currentFloorLabel {flex:0 1 auto}
       #btnMulti svg {display:none}
     }
+    /* Modo local de esta página. Ambos rótulos quedan junto a Seleccionar. */
+    #modeSwitch {
+      display:inline-flex; align-items:center; gap:7px; flex:none; min-height:22px;
+      padding:0 3px; background:none; border:0; border-radius:6px; cursor:pointer;
+      color:#64748b; font:500 11px system-ui; white-space:nowrap;
+    }
+    #modeSwitch .mode-track {
+      display:block; width:32px; height:18px; background:#64748b; border-radius:20px;
+      padding:3px; box-sizing:border-box; transition:background .15s;
+    }
+    #modeSwitch .mode-track::before {
+      content:""; display:block; width:12px; height:12px; background:white;
+      border-radius:50%; box-shadow:0 1px 3px #0f172a35; transition:transform .15s;
+    }
+    #modeSwitch[aria-checked="false"] .view-label {color:#1e293b;font-weight:700}
+    #modeSwitch[aria-checked="true"] .edit-label {color:#1d4ed8;font-weight:700}
+    #modeSwitch[aria-checked="true"] .mode-track {background:#2563eb}
+    #modeSwitch[aria-checked="true"] .mode-track::before {transform:translateX(14px)}
+    body:not(.edit-mode) :is(.pos-icon,.element-icon) {cursor:pointer;touch-action:manipulation}
+    body:not(.edit-mode) :is(#saveCloud,#loadJSON,.pos-tooltip-actions) {display:none}
+    body:not(.edit-mode) .pos-tooltip {min-width:155px}
+    body:not(.edit-mode) #btnMulti {background:white;color:#64748b;border-color:#cbd5e1}
+    body:not(.edit-mode) :is(#btnOpenModal,#btnOpenElementModal,#btnUploadBg,#btnPosConfig,#btnAddFloor,#btnEditFloor,#btnDeleteFloor) {opacity:.43}
+    .modal-backdrop:not(.show) {visibility:hidden}
+    .search-panel select {width:100%;border-radius:8px;border:1px solid #cbd5e1;background:#fff;padding:7px 8px;margin:3px 0 8px;font-size:12px}
+    .search-panel input {min-width:0}
+    #elementMatches {display:grid;gap:5px;max-height:38dvh;overflow:auto}
+    #elementMatches button {justify-content:space-between;border-radius:8px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+    #elementMatches button:hover {background:#eff6ff}
+    .element-icon.highlight {z-index:3000;animation:posGlow 5s ease-in-out;outline:2px solid #eab308;outline-offset:2px}
+    .element-icon.map-front {z-index:3100}
+    @media(max-width:640px) {
+      #modeSwitch {gap:4px;min-height:26px}
+      #modeSwitch[aria-checked="true"] .view-label,#modeSwitch[aria-checked="false"] .edit-label {display:none}
+      .selecting #modeSwitch {display:none}
+      #currentFloorLabel {flex:0 1 auto;max-width:20%;min-width:0}
+      #summaryToggle {padding:0}
+      #floorInfoText {flex:0 2 auto;min-width:0}
+    }
+    @media(max-width:480px) {
+      #floorInfoText {display:none}
+      #summaryToggle {margin-left:auto}
+      .map-header {gap:5px}
+      #btnMulti {padding-inline:5px}
+    }
   </style>
 </head>
 <body>
@@ -1123,26 +1168,34 @@ button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-off
         <div class="actions" id="actionsBar">
           <button class="btn-secondary" id="btnMore" aria-label="Más herramientas" aria-expanded="false" aria-controls="quickTools">Más ▾</button>
           <div class="quick-tools" id="quickTools">
-            <button class="btn-secondary" id="btnUploadBg" title="Cargar plano" aria-label="Cargar plano">📄 <span class="wide">Cargar plano</span><span class="compact">Plano</span></button>
+            <button class="btn-secondary" id="btnUploadBg" disabled title="Cargar plano" aria-label="Cargar plano">📄 <span class="wide">Cargar plano</span><span class="compact">Plano</span></button>
             <input type="file" id="bgUploader" accept="image/*" hidden />
             <button class="btn-secondary" id="btnExportState">⭳ Exportar</button>
             <button class="btn-secondary" id="btnFilter" title="Filtro POS" aria-label="Filtro POS"><span class="wide">Filtro POS</span><span class="compact">POS</span> ▾</button>
             <button class="btn-secondary" id="btnElementFilter" title="Filtro elemento" aria-label="Filtro elemento"><span class="wide">Filtro elemento</span><span class="compact">Elementos</span> ▾</button>
-            <button class="btn-secondary" id="btnPosSearch" title="Buscar POS" aria-label="Buscar POS">🔎</button>
-            <button class="btn-secondary" id="btnOpenElementModal" title="Nuevo elemento" aria-label="Nuevo elemento">💠 <span class="wide">Nuevo elemento</span><span class="compact">Elemento</span></button>
-            <button class="btn-secondary" id="btnPosConfig" title="Configurar íconos POS" aria-label="Configurar íconos POS">⚙️</button>
+            <button class="btn-secondary" id="btnPosSearch" title="Buscar POS o elemento" aria-label="Buscar POS o elemento">🔎</button>
+            <button class="btn-secondary" id="btnOpenElementModal" disabled title="Nuevo elemento" aria-label="Nuevo elemento">💠 <span class="wide">Nuevo elemento</span><span class="compact">Elemento</span></button>
+            <button class="btn-secondary" id="btnPosConfig" disabled title="Configurar íconos POS" aria-label="Configurar íconos POS">⚙️</button>
           </div>
-          <button class="btn-primary" id="btnOpenModal" title="Nuevo POS" aria-label="Nuevo POS">＋ <span class="wide">Nuevo POS</span><span class="compact">POS</span></button>
+          <button class="btn-primary" id="btnOpenModal" disabled title="Nuevo POS" aria-label="Nuevo POS">＋ <span class="wide">Nuevo POS</span><span class="compact">POS</span></button>
 
           <div class="search-panel" id="searchPanel">
-            <h3>Buscar POS por número</h3>
-            <div class="search-row">
-              <input id="posSearchInput" type="number" min="0" max="999" placeholder="Ej: 38" />
+            <h3>Buscar en la tienda</h3>
+            <select id="searchKind" aria-label="Qué buscar" autocomplete="off">
+              <option value="POS">POS por número</option>
+              <option value="CP">Consulta precio (CP)</option>
+              <option value="KIOSCO">Kiosco</option>
+              <option value="CAV">CAV</option>
+              <option value="MEF">Módulo EEFF (MEF)</option>
+              <option value="PR">Punto de red (PR)</option>
+            </select>
+            <div id="elementMatches" hidden></div>
+            <div class="search-row" id="numberSearch">
+              <input id="posSearchInput" type="number" min="0" max="999" aria-label="Número de POS" placeholder="Ej: 38" />
               <button class="btn-small" id="btnPosSearchGo">Buscar</button>
             </div>
             <div class="search-hint">
-              Tip: presiona <strong>Enter</strong> para buscar.<br/>
-              Si está en otro piso, te lleva automáticamente.
+              Ingresa el número del POS o elige un tipo de elemento y luego un piso para verlo resaltado.
             </div>
           </div>
 
@@ -1180,7 +1233,7 @@ button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-off
 
             <div class="config-footer">
               <button class="btn-small" id="btnCfgReset">Restablecer</button>
-              <button class="btn-primary" id="btnCfgApply">Aplicar</button>
+              <button class="btn-primary" id="btnCfgApply" disabled>Aplicar</button>
             </div>
           </div>
 
@@ -1192,9 +1245,14 @@ button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-off
       <div class="map-panel">
         <div class="map-header">
           <span class="floor-name" id="currentFloorLabel">Mapa de tienda</span>
-          <button class="btn-small" id="btnMulti" type="button" aria-pressed="false" title="Seleccionar varios POS y elementos">
+          <button class="btn-small" id="btnMulti" type="button" disabled aria-pressed="false" title="Activa Edición para seleccionar varios">
             <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="3"/><path d="m4 8 3 3 5-6"/></svg>
             <span id="multiLabel">Seleccionar</span>
+          </button>
+          <button type="button" id="modeSwitch" role="switch" aria-label="Modo de edición" aria-checked="false" title="Activar edición" disabled>
+            <span class="view-label">Visualizar</span>
+            <span class="mode-track" aria-hidden="true"></span>
+            <span class="edit-label">Edición</span>
           </button>
           <span id="groupHint" hidden></span>
           <button class="btn-primary" id="moveGroup" hidden disabled>Mover de piso <span>(<span id="groupCount" aria-live="polite">0</span>)</span></button>
@@ -1235,9 +1293,9 @@ button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-off
     <footer class="floor-tabs">
       <div class="floor-tab-list" id="floorTabs"></div>
       <div style="display:flex; gap:8px;">
-        <button class="btn-small" id="btnAddFloor">＋ Nuevo piso</button>
-        <button class="btn-small" id="btnEditFloor">Editar piso</button>
-        <button class="btn-small" id="btnDeleteFloor">Eliminar piso</button>
+        <button class="btn-small" id="btnAddFloor" disabled>＋ Nuevo piso</button>
+        <button class="btn-small" id="btnEditFloor" disabled>Editar piso</button>
+        <button class="btn-small" id="btnDeleteFloor" disabled>Eliminar piso</button>
       </div>
     </footer>
 
@@ -1391,7 +1449,7 @@ button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-off
 
       <div class="modal-footer">
         <button class="btn-ghost" id="btnCancelPos">Cancelar</button>
-        <button class="btn-primary" id="btnCreatePos">Crear POS</button>
+        <button class="btn-primary" id="btnCreatePos" disabled>Crear POS</button>
       </div>
     </div>
   </div>
@@ -1421,7 +1479,7 @@ button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-off
       </div>
       <div class="modal-footer">
         <button class="btn-ghost" id="btnCancelElement">Cancelar</button>
-        <button class="btn-primary" id="btnCreateElement">Crear elemento</button>
+        <button class="btn-primary" id="btnCreateElement" disabled>Crear elemento</button>
       </div>
     </div>
   </div>
