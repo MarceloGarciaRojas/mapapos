@@ -65,8 +65,6 @@
     let elementFilters = { type: "ALL", estado: "ALL" };
 
     let currentTooltip = null;
-    let tooltipPinned = false;
-    let tooltipPinnedIcon = null;
     let activeDrag = null;
 
     let highlightTimeout = null;
@@ -297,6 +295,7 @@
       else if (visible === total) floorInfoTextEl.textContent = `POS en este piso: ${total}`;
       else floorInfoTextEl.textContent = `Mostrando ${visible} de ${total} POS (filtrados)`;
 
+      closeCurrentTooltip();
       mapInnerEl.innerHTML = "";
       mapInnerEl.classList.remove("placeholder");
       fitMap();
@@ -368,11 +367,7 @@
         </div>
       `;
 
-      makeDraggable(el, pos, () => {
-        tooltipPinned = true;
-        tooltipPinnedIcon = el;
-        showTooltip(el, pos);
-      });
+      makeDraggable(el, pos, () => showTooltip(el, pos));
 
       mapInnerEl.appendChild(el);
     }
@@ -401,11 +396,7 @@
       else if (typeKey === "PR") label = "PR";
       el.textContent = label;
 
-      makeDraggable(el, element, () => {
-        tooltipPinned = true;
-        tooltipPinnedIcon = el;
-        showElementTooltip(el, element);
-      });
+      makeDraggable(el, element, () => showElementTooltip(el, element));
 
       mapInnerEl.appendChild(el);
     }
@@ -416,6 +407,11 @@
 
       function onPointerDown(e) {
         if (e.target.closest(".pos-tooltip") || e.target.tagName === "BUTTON") return;
+
+        // Sólo cambia el orden visual en este plano, sin guardar una edición.
+        closeCurrentTooltip();
+        mapInnerEl.querySelector(".map-front")?.classList.remove("map-front");
+        el.classList.add("map-front");
 
         const rect = mapInnerEl.getBoundingClientRect();
         const elRect = el.getBoundingClientRect();
@@ -498,16 +494,38 @@
       el.addEventListener("click", e => e.stopPropagation());
     }
 
-    // ===== Mover POS / elementos entre pisos =====
     function closeCurrentTooltip() {
-      if (currentTooltip && currentTooltip.parentElement) {
-        currentTooltip.parentElement.removeChild(currentTooltip);
-      }
+      currentTooltip?.remove();
       currentTooltip = null;
-      tooltipPinned = false;
-      tooltipPinnedIcon = null;
     }
 
+    function placeTooltip(el, tooltip) {
+      tooltip.addEventListener("click", e => e.stopPropagation());
+      mapInnerEl.appendChild(tooltip);
+      currentTooltip = tooltip;
+
+      // Dejar visible el ícono completo y mantener el menú dentro del área del plano.
+      const area = mapInnerEl.parentElement.getBoundingClientRect();
+      const map = mapInnerEl.getBoundingClientRect();
+      const icon = el.getBoundingClientRect();
+      const { width, height } = tooltip.getBoundingClientRect();
+      const gap = 8;
+      const center = icon.left + icon.width / 2;
+      const left = Math.max(area.left + gap, Math.min(center - width / 2, area.right - gap - width));
+      const above = icon.top - area.top - gap * 2;
+      const below = area.bottom - icon.bottom - gap * 2;
+      const openAbove = above >= height || above > below;
+      const space = openAbove ? above : below;
+      if (height > space) {
+        tooltip.style.maxHeight = Math.max(0, space) + "px";
+        tooltip.style.overflowY = "auto";
+      }
+      const top = openAbove ? icon.top - gap - Math.min(height, space) : icon.bottom + gap;
+      tooltip.style.left = (left - map.left - mapInnerEl.clientLeft) + "px";
+      tooltip.style.top = (top - map.top - mapInnerEl.clientTop) + "px";
+    }
+
+    // ===== Mover POS / elementos entre pisos =====
     function chooseTargetFloor(currentFloorId, itemLabel) {
       const availableFloors = state.floors.filter(f => f.id !== currentFloorId);
 
@@ -579,8 +597,6 @@
     }
 
     function showTooltip(el, pos) {
-      if (currentTooltip && currentTooltip.parentElement) currentTooltip.parentElement.removeChild(currentTooltip);
-
       const estado = normalizePosEstado(pos);
 
       const tooltip = document.createElement("div");
@@ -600,21 +616,7 @@
         </div>
       `;
 
-      tooltip.addEventListener("click", e => e.stopPropagation());
-      mapInnerEl.appendChild(tooltip);
-      currentTooltip = tooltip;
-
-      const mapRect = mapInnerEl.getBoundingClientRect();
-      const elRect = el.getBoundingClientRect();
-      const centerX = elRect.left + elRect.width / 2;
-      const centerY = elRect.top + elRect.height / 2;
-
-      tooltip.style.left = (centerX - mapRect.left) + "px";
-      tooltip.style.top = (centerY - mapRect.top) + "px";
-
-      const tipRect = tooltip.getBoundingClientRect();
-      if (tipRect.top < mapRect.top + 8) tooltip.style.transform = "translate(-50%, 8px)";
-      else tooltip.style.transform = "translate(-50%, -100%)";
+      placeTooltip(el, tooltip);
 
       const btnEdit = tooltip.querySelector('[data-action="edit"]');
       const btnMove = tooltip.querySelector('[data-action="move"]');
@@ -628,10 +630,7 @@
 
       btnEdit.addEventListener("click", e => {
         e.stopPropagation();
-        if (currentTooltip && currentTooltip.parentElement) currentTooltip.parentElement.removeChild(currentTooltip);
-        currentTooltip = null;
-        tooltipPinned = false;
-        tooltipPinnedIcon = null;
+        closeCurrentTooltip();
         openModal(pos);
       });
 
@@ -655,8 +654,6 @@
     }
 
     function showElementTooltip(el, element) {
-      if (currentTooltip && currentTooltip.parentElement) currentTooltip.parentElement.removeChild(currentTooltip);
-
       const tooltip = document.createElement("div");
       tooltip.className = "pos-tooltip";
 
@@ -679,21 +676,7 @@
         </div>
       `;
 
-      tooltip.addEventListener("click", e => e.stopPropagation());
-      mapInnerEl.appendChild(tooltip);
-      currentTooltip = tooltip;
-
-      const mapRect = mapInnerEl.getBoundingClientRect();
-      const elRect = el.getBoundingClientRect();
-      const centerX = elRect.left + elRect.width / 2;
-      const centerY = elRect.top + elRect.height / 2;
-
-      tooltip.style.left = (centerX - mapRect.left) + "px";
-      tooltip.style.top = (centerY - mapRect.top) + "px";
-
-      const tipRect = tooltip.getBoundingClientRect();
-      if (tipRect.top < mapRect.top + 8) tooltip.style.transform = "translate(-50%, 8px)";
-      else tooltip.style.transform = "translate(-50%, -100%)";
+      placeTooltip(el, tooltip);
 
       const btnEdit = tooltip.querySelector('[data-action="edit"]');
       const btnMove = tooltip.querySelector('[data-action="move"]');
@@ -707,10 +690,7 @@
 
       btnEdit.addEventListener("click", e => {
         e.stopPropagation();
-        if (currentTooltip && currentTooltip.parentElement) currentTooltip.parentElement.removeChild(currentTooltip);
-        currentTooltip = null;
-        tooltipPinned = false;
-        tooltipPinnedIcon = null;
+        closeCurrentTooltip();
         openElementModal(element);
       });
 
@@ -1377,10 +1357,7 @@
     // Cierre tooltip al click fuera
     document.body.addEventListener("click", e => {
       if (currentTooltip && !e.target.closest(".pos-icon") && !e.target.closest(".element-icon") && !e.target.closest(".pos-tooltip")) {
-        currentTooltip.remove();
-        currentTooltip = null;
-        tooltipPinned = false;
-        tooltipPinnedIcon = null;
+        closeCurrentTooltip();
       }
     });
 

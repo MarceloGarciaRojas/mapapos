@@ -469,6 +469,9 @@
     .element-icon.enabled.type-pr { background: #d1fae5; border-color: #16a34a; color: #064e3b; }
     .element-icon.disabled { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
 
+    /* El último ícono seleccionado queda sobre los demás, incluso durante una búsqueda. */
+    .pos-icon.map-front, .element-icon.map-front { z-index: 3100; }
+
     .pos-tooltip {
       position: absolute;
       z-index: 9999;
@@ -481,7 +484,7 @@
       box-shadow: 0 18px 35px rgba(15, 23, 42, 0.75);
       top: 0;
       left: 0;
-      transform: translate(-50%, -100%);
+      width: max-content;
       pointer-events: auto;
     }
 
