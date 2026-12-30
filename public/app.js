@@ -1926,7 +1926,9 @@ download.onclick=async()=>{
       closeCurrentTooltip();
       for (const panel of [filterPanelEl,elementFilterPanelEl,configPanelEl,searchPanelEl]) panel.classList.remove("show");
       controls();
-      syncStatus("Cargando " + stores[id] + "…");
+      syncStatus("Cargando datos de la tienda " + stores[id] + "…");
+      $("loadingStoreName").textContent = id + " · " + stores[id];
+      $("storeLoading").hidden = false;
       document.querySelector("main").style.visibility = "hidden";
       document.querySelector("footer").style.visibility = "hidden";
       try {
@@ -1959,13 +1961,20 @@ download.onclick=async()=>{
         syncConfigUIFromState();
         renderFloorTabs();
         renderMap();
-        syncStatus(revision ? "Sincronizado" : "Tienda sin datos");
+        const image = mapInnerEl.querySelector("img");
+        try {
+          if (image?.decode) await image.decode();
+          syncStatus(revision ? "Sincronizado" : "Tienda sin datos");
+        } catch {
+          syncStatus("Se cargaron los datos, pero no se pudo mostrar el plano de este piso.", true);
+        }
         try { localStorage.setItem("mapapos_last_store",id); } catch {}
       } catch (e) {
         picker.value = prev || id;
         syncStatus("No se cargó " + stores[id] + ". " + (e.code ? e.message : "Revisa la conexión.") + (dirty ? " Hay cambios pendientes." : ""),true);
       } finally {
         loading = false;
+        $("storeLoading").hidden = true;
         document.querySelector("main").style.visibility = "";
         document.querySelector("footer").style.visibility = "";
         controls();

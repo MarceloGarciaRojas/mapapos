@@ -48,6 +48,44 @@
       position: relative;
     }
 
+    #storeLoading {
+      position: fixed;
+      inset: 0;
+      z-index: 13000;
+      display: grid;
+      place-items: center;
+      background: rgba(241, 245, 249, .55);
+      cursor: progress;
+    }
+    .loading-card {
+      display: grid;
+      justify-items: center;
+      gap: 7px;
+      width: min(320px, 92vw);
+      padding: 26px 16px;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-soft);
+      background: var(--bg-panel);
+      text-align: center;
+      font-size: 15px;
+    }
+    .loading-card::before {
+      content: "";
+      width: 28px;
+      height: 28px;
+      margin-bottom: 7px;
+      border: 3px solid var(--accent-soft);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: storeSpin .8s linear infinite;
+    }
+    @keyframes storeSpin { to { transform: rotate(360deg) } }
+    @media (prefers-reduced-motion: reduce) {
+      .loading-card::before { animation: none }
+    }
+    #loadingStoreName { font-size: 13px; font-weight: 600; color: #133b75 }
+
     .app-header {
       display: flex;
       align-items: center;
@@ -1133,6 +1171,13 @@ button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-off
   </style>
 </head>
 <body>
+  <!-- El estado en vivo de #sync ya anuncia la carga a los lectores de pantalla. -->
+  <div id="storeLoading" hidden aria-hidden="true">
+    <div class="loading-card">
+      <strong>Cargando datos de la tienda…</strong>
+      <span id="loadingStoreName"></span>
+    </div>
+  </div>
   <div class="app-shell">
     <header class="app-header">
       <div class="app-title">
