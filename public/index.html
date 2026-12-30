@@ -1050,6 +1050,41 @@ button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-off
 .map-area {overflow:hidden}
 .map-inner {max-width:calc(100% - 24px);max-height:calc(100% - 24px)}
 .app-shell {height:100dvh;min-height:560px}
+    /* Controles del piso en la misma línea, sin reducir el área del plano. */
+    .map-header {align-items:center;justify-content:flex-start;gap:9px;padding:3px 12px;min-height:29px}
+    .map-header .floor-name,#floorInfoText,#groupHint {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+    #floorInfoText,#groupHint {margin-left:auto}
+    #btnMulti,#moveGroup {height:22px;flex:none;padding:0 9px;font:600 11px system-ui;gap:5px}
+    #btnMulti {color:#204f98;border-color:#c6d9f8;background:#eff6ff}
+    #btnMulti:hover,#btnMulti[aria-pressed="true"] {background:#dbeafe;border-color:#7aa6ea}
+    #moveGroup {box-shadow:none}
+    #groupCount {font-variant-numeric:tabular-nums}
+    .selecting #floorInfoText,.selecting #summaryToggle,.selecting #summaryPanel {display:none}
+    .selecting .map-inner [role="checkbox"] {cursor:pointer;touch-action:manipulation}
+    .selecting .map-inner [role="checkbox"]:hover {outline:2px dashed #2563eb;outline-offset:2px}
+    .selecting .map-inner [aria-checked="true"] {
+      outline:2px solid #2563eb;outline-offset:1px;
+      box-shadow:0 0 0 4px white,0 0 0 6px #2563eb35;
+    }
+    .selecting .map-inner [aria-checked="true"]::after {
+      content:"✓";position:absolute;right:-9px;top:-9px;color:#fff;background:#1d4ed8;
+      border-radius:50%;border:1px solid white;width:14px;height:14px;font:700 10px/14px system-ui;
+      text-align:center;pointer-events:none;
+    }
+    #groupDialog {width:min(370px,94vw);padding:22px;border:none;border-radius:18px;color:#172541;box-shadow:0 20px 64px #17255438;font-size:14px}
+    #groupDialog::backdrop {background:#0f23465c;backdrop-filter:blur(3px)}
+    #groupTitle {margin:0;font-size:19px}
+    #groupDetail {margin:6px 0 16px;color:#435777;overflow-wrap:anywhere}
+    #groupTarget {display:block;width:100%;margin:6px 0 18px;padding:9px;border:1px solid #c7d5ed;border-radius:9px;background:#fff;color:#133b75}
+    @media(max-width:640px) {
+      .map-header {gap:6px;padding-inline:6px}
+      #groupHint {display:none}
+      #moveGroup {margin-left:auto}
+      #btnMulti,#moveGroup {height:26px;padding:0 6px}
+      #currentFloorLabel {flex:none;max-width:26%}
+      .selecting #currentFloorLabel {flex:0 1 auto}
+      #btnMulti svg {display:none}
+    }
   </style>
 </head>
 <body>
@@ -1157,6 +1192,12 @@ button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-off
       <div class="map-panel">
         <div class="map-header">
           <span class="floor-name" id="currentFloorLabel">Mapa de tienda</span>
+          <button class="btn-small" id="btnMulti" type="button" aria-pressed="false" title="Seleccionar varios POS y elementos">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="3"/><path d="m4 8 3 3 5-6"/></svg>
+            <span id="multiLabel">Seleccionar</span>
+          </button>
+          <span id="groupHint" hidden></span>
+          <button class="btn-primary" id="moveGroup" hidden disabled>Mover de piso <span>(<span id="groupCount" aria-live="polite">0</span>)</span></button>
           <button id="summaryToggle">Resumen</button><span id="floorInfoText">Selecciona una tienda para comenzar.</span>
         </div>
 
@@ -1398,6 +1439,17 @@ button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-off
       <div class="detail-table-scroll" id="detailTableContent"></div>
     </div>
   </div>
+
+  <dialog id="groupDialog" aria-labelledby="groupTitle" aria-describedby="groupDetail">
+    <h2 id="groupTitle">Mover de piso</h2>
+    <p id="groupDetail"></p>
+    <label for="groupTarget">Piso de destino</label>
+    <select id="groupTarget"></select>
+    <div class="modal-footer">
+      <button class="btn-ghost" id="groupBack">Volver</button>
+      <button class="btn-primary" id="confirmGroup">Mover selección</button>
+    </div>
+  </dialog>
 
   <dialog id="exportDialog" aria-labelledby="expTitle">
 <fieldset id="exportControls">

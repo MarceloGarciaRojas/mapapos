@@ -401,7 +401,122 @@
       mapInnerEl.appendChild(el);
     }
 
+    // Selección temporal. Cada referencia pertenece al piso que se está mostrando.
+    const multiButton = document.getElementById("btnMulti");
+    const moveGroup = document.getElementById("moveGroup");
+    const groupDialog = document.getElementById("groupDialog");
+    const groupTarget = document.getElementById("groupTarget");
+    const selectedItems = new Set();
+    let selecting = false;
+
+    function updateSelection() {
+      moveGroup.disabled = !selectedItems.size;
+      document.getElementById("groupCount").textContent = selectedItems.size;
+      document.getElementById("groupHint").textContent = selectedItems.size
+        ? "Haz clic de nuevo para desmarcar." : "Marca los POS y elementos que quieres mover.";
+    }
+
+    function toggleItem(el, obj) {
+      const checked = !selectedItems.has(obj);
+      if (checked) selectedItems.add(obj);
+      else selectedItems.delete(obj);
+      el.setAttribute("aria-checked", String(checked));
+      mapInnerEl.querySelector(".map-front")?.classList.remove("map-front");
+      if (checked) el.classList.add("map-front");
+      updateSelection();
+    }
+
+    function setSelecting(enabled) {
+      closeCurrentTooltip();
+      selecting = enabled;
+      selectedItems.clear();
+      document.querySelector(".map-panel").classList.toggle("selecting",enabled);
+      document.querySelector("header").inert = enabled;
+      document.querySelector("footer").inert = enabled;
+      multiButton.setAttribute("aria-pressed",String(enabled));
+      multiButton.title = enabled ? "Salir sin mover (Esc)" : "Seleccionar varios POS y elementos";
+      document.getElementById("multiLabel").textContent = enabled ? "Cancelar" : "Seleccionar";
+      moveGroup.hidden = !enabled;
+      document.getElementById("groupHint").hidden = !enabled;
+      updateSelection();
+      renderMap();
+    }
+
+    multiButton.onclick = () => {
+      if (selecting) { setSelecting(false); return; }
+      if (!current || loading || writing || reading || activeDrag || conflict) return;
+      if (state.floors.length < 2) return alert("Agrega otro piso para poder mover la selección.");
+      if (!mapInnerEl.querySelector(".pos-icon, .element-icon")) return alert("No hay POS ni elementos visibles para seleccionar en este piso.");
+      for (const panel of [filterPanelEl,elementFilterPanelEl,configPanelEl,searchPanelEl]) panel.classList.remove("show");
+      setSelecting(true);
+    };
+
+    document.addEventListener("keydown", e => {
+      if (selecting && e.key === "Escape" && !groupDialog.open) {
+        setSelecting(false);
+        multiButton.focus();
+      }
+    });
+
+    moveGroup.onclick = () => {
+      if (!selecting || !selectedItems.size) return;
+      const source = getActiveFloor();
+      const pos = source.posList.filter(item => selectedItems.has(item)).length;
+      const others = selectedItems.size - pos;
+      const detail = [pos && pos + " POS", others && others + (others === 1 ? " elemento" : " elementos")].filter(Boolean).join(" y ");
+      document.getElementById("groupDetail").textContent = detail + " de " + source.name + " · " + stores[current];
+      groupTarget.replaceChildren();
+      for (const floor of state.floors) {
+        if (floor !== source) groupTarget.add(new Option(floor.name,floor.id));
+      }
+      groupDialog.showModal();
+    };
+    document.getElementById("groupBack").onclick = () => groupDialog.close();
+
+    function transferSelected(source, target, selected) {
+      // Los respaldos antiguos pueden reutilizar un mismo ID en pisos distintos.
+      for (const field of ["posList","elementList"]) {
+        const used = new Set(target[field].map(item => item.id));
+        const moving = source[field].filter(item => selected.has(item));
+        source[field] = source[field].filter(item => !selected.has(item));
+        for (const item of moving) {
+          if (used.has(item.id)) item.id = uuid();
+          used.add(item.id);
+          target[field].push(item);
+        }
+      }
+    }
+
+    document.getElementById("confirmGroup").onclick = async () => {
+      const source = getActiveFloor();
+      const target = state.floors.find(f => f.id === groupTarget.value);
+      if (!selecting || !target || source === target || !selectedItems.size || writing || loading || conflict) return;
+      groupDialog.close();
+      transferSelected(source,target,selectedItems);
+      state.activeFloorId = target.id;
+      setSelecting(false);
+      renderFloorTabs();
+      await saveState();
+    };
+
     function makeDraggable(el, obj, onQuickClick) {
+      if (selecting) {
+        el.setAttribute("role","checkbox");
+        el.setAttribute("aria-label",el.dataset.posId ? "POS " + obj.number : obj.type);
+        el.setAttribute("aria-checked",String(selectedItems.has(obj)));
+        el.tabIndex = 0;
+        el.addEventListener("click", e => {
+          e.stopPropagation();
+          toggleItem(el,obj);
+        });
+        el.addEventListener("keydown", e => {
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            if (!e.repeat) toggleItem(el,obj);
+          }
+        });
+        return;
+      }
       const MAX_CLICK_MS = 1000;
       const MOVE_TOLERANCE_PX = 5;
 
@@ -1658,7 +1773,8 @@ download.onclick=async()=>{
       document.querySelectorAll(".actions > button, .quick-tools > button, #btnSave").forEach(b => b.disabled = locked);
       btnExportStateEl.disabled = $("btnSave").disabled = !current || loading || reading;
       document.querySelector("main").inert = locked;
-      document.querySelector("footer").inert = locked;
+      document.querySelector("footer").inert = locked || selecting;
+      multiButton.disabled = locked || writing;
       reloadEl.hidden = loading || writing || !(conflict || dirty || (!current && picker.value) || !Object.keys(stores).length);
       migrateEl.hidden = locked || !legacy || !!revision || dirty || writing || reading;
     }
@@ -1678,7 +1794,7 @@ download.onclick=async()=>{
     }
 
     async function loadStore(id) {
-      if (loading || writing || reading || activeDrag || exporting || document.querySelector(".modal-backdrop.show")) { picker.value = current; return; }
+      if (selecting || loading || writing || reading || activeDrag || exporting || document.querySelector(".modal-backdrop.show")) { picker.value = current; return; }
       if (dirty && !confirm("Hay cambios sin guardar en " + stores[current] + ". ¿Descartarlos y cargar la versión de la nube? Puedes cancelar y guardar una copia JSON con 💾.")) {
         picker.value = current;
         return;
@@ -1792,12 +1908,12 @@ download.onclick=async()=>{
     }
 
     async function checkChanges() {
-      if (!current || document.hidden || loading || writing || dirty || polling || reading) return;
+      if (selecting || !current || document.hidden || loading || writing || dirty || polling || reading) return;
       const id = current, old = revision;
       polling = true;
       try {
         const result = await request(endpoint(id)+"?revision");
-        if (current !== id || revision !== old || loading || writing || dirty || reading) return;
+        if (selecting || current !== id || revision !== old || loading || writing || dirty || reading) return;
         if (result.revision !== old) {
           if (activeDrag || currentTooltip || document.querySelector(".show,[contenteditable=true],dialog[open]")) {
             syncStatus("Cambios en otro dispositivo. Se actualizará al cerrar el panel.",true);
