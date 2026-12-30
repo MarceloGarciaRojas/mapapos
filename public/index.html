@@ -874,15 +874,115 @@
       cursor: pointer;
       color: var(--text-muted);
     }
-.app-header {display:grid;grid-template-columns:auto 1fr;gap:12px 24px;backdrop-filter:none}
-.top-right {display:contents}
-.stats {justify-content:flex-end;align-items:center}
-.actions {grid-column:1/-1;justify-content:flex-start;border-top:1px solid #eef2f7;padding-top:9px}
+/* Una sola barra. Los paneles flotantes no restan altura al plano. */
+.app-header {
+  flex:0 0 auto; flex-wrap:nowrap; justify-content:flex-start; gap:clamp(6px,.75vw,14px);
+  padding:7px 12px; border-radius:15px; backdrop-filter:none;
+}
+.app-title {flex:none;gap:1px;white-space:nowrap}
+.app-title h1 {font-size:16px;line-height:20px}
+.app-title span.badge {font-size:9px;letter-spacing:.1em;padding:1px 6px}
+.stats,.actions {align-items:center;flex-wrap:nowrap;gap:6px;white-space:nowrap}
+.top-right,.quick-tools {display:contents}
+#btnPosConfig {order:1}
+#btnMore {order:2}
+.app-header button > span {pointer-events:none}
+.stats {flex:none}
+.stat-chip {padding:5px 8px;gap:5px;font-size:12px}
+.stat-chip strong {font-variant-numeric:tabular-nums}
+.actions {margin-left:auto;flex:none}
+.actions > button,.quick-tools > button {min-height:32px;padding:6px 10px;font-size:12px;gap:4px}
+#btnPosConfig,#btnPosSearch {width:32px;justify-content:center;padding:0;font-size:14px}
+#btnOpenModal {box-shadow:0 3px 8px #2563eb2b}
+#btnMore,.compact {display:none}
 #store,#format {border:1px solid #c7d5ed;background:white;font:600 13px system-ui;color:#133b75;padding:8px 9px;border-radius:9px;max-width:100%;cursor:pointer}
-#store {order:-2;background:#eff6ff;border-color:#bfdbfe}
-#btnUploadBg {order:-1}
-#sync {font-size:12px;color:#047857;font-weight:600}
-#sync.warn {color:#b45309}
+#store {flex:1 1 195px;min-width:140px;max-width:215px;height:34px;padding:4px 6px;background:#eff6ff;border-color:#bfdbfe;font-size:12px;text-overflow:ellipsis}
+.save-status {display:flex;align-items:center;position:relative;gap:6px}
+#sync {font-size:11px;color:#047857;font-weight:600;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+#sync.warn,.save-status:hover #sync,.save-status:focus-within #sync {
+  position:absolute;top:calc(100% + 12px);left:50%;transform:translateX(-50%);
+  padding:8px 12px;white-space:normal;max-width:min(300px,75vw);width:max-content;
+  border-radius:10px;background:white;box-shadow:0 4px 18px #0f172a22;z-index:3;
+}
+#sync.warn {color:#92400e;background:#fffbeb;border:1px solid #fde68a}
+.save-status:has(#sync.warn)::after {background:#d97706}
+.save-status.busy::after {background:#2563eb}
+.save-status::after {content:"";position:absolute;top:0;left:21px;width:8px;height:8px;border-radius:50%;border:2px solid white;background:#16a34a;pointer-events:none}
+#reload,#migrate {font-size:11px;padding:6px 8px;color:#1e40af;background:#eff6ff;border-color:#bfdbfe}
+@media(max-width:1550px) {
+  .stat-name {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .stat-chip {padding:5px 7px}
+}
+@media(max-width:1440px) {
+  .save-status:not(:hover):not(:focus-within) #sync:not(.warn) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #store {max-width:202px}
+}
+@media(min-width:1441px) {
+  .save-status:hover #sync:not(.warn),.save-status:focus-within #sync:not(.warn) {position:static;transform:none;padding:0;white-space:nowrap;max-width:120px;background:none;box-shadow:none}
+}
+@media(max-width:1280px) {
+  .app-header {padding:6px 9px;gap:7px}
+  .app-title h1 {font-size:14px}
+  .stats,.actions {gap:4px}
+  .quick-tools > button,.actions > button {padding:5px 8px}
+  #store {max-width:190px}
+  .wide {display:none}
+  .compact {display:inline}
+}
+@media(max-width:1140px) {
+  .app-title {display:none}
+  #store {min-width:125px}
+  .stat-chip {padding:5px 6px}
+}
+@media(min-width:961px) {
+  .app-header:has(#migrate:not([hidden])),.app-header:has(#reload:not([hidden])) {gap:6px}
+  .app-header:has(#migrate:not([hidden])) .stat-name,.app-header:has(#reload:not([hidden])) .stat-name {display:none}
+  .app-header:has(#migrate:not([hidden])) .wide,.app-header:has(#reload:not([hidden])) .wide {display:none}
+  .app-header:has(#migrate:not([hidden])) .compact,.app-header:has(#reload:not([hidden])) .compact {display:inline}
+}
+@media(min-width:961px) and (max-width:1330px) {
+  .app-header:has(#migrate:not([hidden])) .app-title,.app-header:has(#reload:not([hidden])) .app-title {display:none}
+}
+@media(max-width:960px) {
+  #btnMore {display:inline-flex;font-weight:600;align-items:center;padding-inline:12px}
+  #store {max-width:245px;min-width:0}
+  .quick-tools {display:none;position:absolute;right:6px;top:calc(100% + 5px);padding:8px;
+    max-height:calc(100dvh - 70px);overflow:auto;background:white;border-radius:14px;
+    box-shadow:0 10px 30px #0f172a30;border:1px solid #dbe3ef;z-index:10}
+  .quick-tools.expanded {display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .quick-tools > button {justify-content:flex-start;min-height:38px;border-radius:9px}
+  #btnPosConfig,#btnPosSearch {width:auto;padding:5px 8px;font-size:12px;justify-content:flex-start}
+  #btnPosConfig::after {content:"Configurar POS"}
+  #btnPosSearch::after {content:"Buscar POS"}
+  .wide {display:inline}
+  .compact {display:none}
+  #sync.warn,.save-status:hover #sync,.save-status:focus-within #sync {position:fixed;top:58px;left:50%;max-width:92vw}
+}
+@media(max-width:620px) {
+  .app-header {gap:5px;padding:6px}
+  .stats {gap:3px}
+  .stat-chip {background:none;border:none;padding:0 1px;font-size:11px;gap:2px}
+  .stat-dot {width:7px;height:7px}
+  #btnMore {padding:6px 9px}
+
+}
+@media(max-width:470px) {
+  #btnOpenModal {padding:5px 8px}
+  #btnOpenModal .wide {display:none}
+  #btnOpenModal .compact {display:inline}
+
+  #btnMore {font-size:0;gap:0}
+  #btnMore::after {content:"•••";font-size:15px}
+}
+
+@media(max-width:1070px) {
+  #migrate,#reload {position:absolute;top:calc(100% + 5px);right:8px;box-shadow:0 3px 12px #17255424}
+  .app-header:has(#reload:not([hidden])) #sync.warn {top:94px;position:fixed;left:50%;max-width:90vw}
+}
+@media(max-width:390px) {
+  #btnOpenModal .compact {display:none}
+  #btnOpenModal {font-size:16px;width:32px;justify-content:center}
+}
 [hidden] {display:none!important}
 button:disabled,select:disabled {opacity:.54;cursor:default!important;box-shadow:none!important}
 button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-offset:2px}
@@ -914,33 +1014,16 @@ button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-off
 #summaryToggle {display:none}
 @media(max-width:1000px){
   .app-shell {height:100dvh;min-height:540px;padding:6px;gap:6px}
-  .app-header {display:flex;flex-wrap:wrap;padding:10px;gap:8px}
-  .app-title {flex-direction:row;align-items:center;gap:10px}
-  .app-title h1 {font-size:16px}
-  .stats,.actions {width:100%;justify-content:flex-start;gap:5px}
-  .stat-chip {font-size:11px;padding:4px 6px;gap:4px}
-  .stats {font-size:11px}
-  .actions button {font-size:11px;padding:6px 9px}
-  #store {flex:1 0 190px;font-size:12px}
   .floor-tabs {flex-direction:column;align-items:stretch;gap:6px}
   .floor-tabs>div:last-child {justify-content:center}
   .summary-panel {top:8px;left:8px;display:none}
   .summary-panel.open {display:block}
   #summaryToggle {display:inline;border:none;background:none;color:var(--accent);font-weight:600;cursor:pointer}
   .map-header {gap:8px;align-items:center}
-  .config-panel,.filter-panel,.search-panel {top:12px!important;right:10px!important;max-height:90dvh;overflow:auto}
+  .config-panel,.filter-panel,.search-panel {top:58px!important;right:10px!important;max-height:calc(100dvh - 70px);overflow:auto}
 }
 @media(max-width:570px){
-  .app-title span.badge {display:none}
-  .app-title h1 {font-size:14px}
-  .stats {display:contents}
-  .stat-chip {order:1;flex:1;justify-content:center;font-size:10px}
-  .actions {order:2;gap:4px}
-  .app-header {gap:6px 4px;padding:8px}
-  #store {flex:1 0 100%}
-  .actions button {padding:6px 7px}
   .map-header {font-size:11px}
-  #sync {font-size:11px}
   .floor-tabs button {font-size:11px;padding:6px 8px}
 }
 #backup {width:min(410px,94vw);max-height:94dvh;padding:22px;border:none;border-radius:18px;color:#172541;box-shadow:0 20px 64px #17255438}
@@ -966,42 +1049,44 @@ button:focus-visible,select:focus-visible {outline:3px solid #60a5fa;outline-off
         <span class="badge">TxD · Marcelo García</span>
       </div>
 
+          <select id="store" autocomplete="off" aria-label="Tienda" disabled>
+            <option value="" disabled selected>Selecciona una tienda</option>
+          </select>
       <div class="top-right">
         <div class="stats">
+          <div class="save-status">
           <button class="btn-save" id="btnSave" type="button" title="Guardar o cargar datos · JSON y nube" aria-label="Guardar o cargar datos · JSON y nube">💾</button>
           <span id="sync" role="status">Cargando tiendas…</span>
+          </div>
           <button id="reload" class="btn-small" hidden>Recargar</button>
           <button id="migrate" class="btn-small" hidden>Subir mapa anterior</button>
-          <div class="stat-chip" id="stat-habilitado">
+          <div class="stat-chip" id="stat-habilitado" title="Habilitados">
             <span class="stat-dot green"></span>
-            <span>Habilitados: <strong>0</strong></span>
+            <span><span class="stat-name">Habilitados: </span><strong>0</strong></span>
           </div>
-          <div class="stat-chip" id="stat-deshabilitado">
+          <div class="stat-chip" id="stat-deshabilitado" title="Deshabilitados">
             <span class="stat-dot red"></span>
-            <span>Deshabilitados: <strong>0</strong></span>
+            <span><span class="stat-name">Deshabilitados: </span><strong>0</strong></span>
           </div>
-          <div class="stat-chip" id="stat-estacional">
+          <div class="stat-chip" id="stat-estacional" title="Estacionales">
             <span class="stat-dot orange"></span>
-            <span>Estacionales: <strong>0</strong></span>
+            <span><span class="stat-name">Estacionales: </span><strong>0</strong></span>
           </div>
         </div>
 
         <div class="actions" id="actionsBar">
-          <button class="btn-secondary" id="btnUploadBg">📄 Cargar plano</button>
-          <input type="file" id="bgUploader" accept="image/*" hidden />
-          <button class="btn-secondary" id="btnExportState">⭳ Exportar</button>
-          <select id="store" autocomplete="off" aria-label="Tienda" disabled>
-            <option value="" disabled selected>Selecciona una tienda</option>
-          </select>
-          <button class="btn-secondary" id="btnFilter">Filtro POS ▾</button>
-          <button class="btn-secondary" id="btnElementFilter">Filtro elemento ▾</button>
-
-          <button class="btn-secondary" id="btnPosSearch" title="Buscar POS">🔎</button>
-
-          <button class="btn-secondary" id="btnOpenElementModal">💠​Nuevo elemento</button>
-
-          <button class="btn-primary" id="btnOpenModal">＋ Nuevo POS</button>
-          <button class="btn-secondary" id="btnPosConfig" title="Configurar íconos POS">⚙️</button>
+          <button class="btn-secondary" id="btnMore" aria-label="Más herramientas" aria-expanded="false" aria-controls="quickTools">Más ▾</button>
+          <div class="quick-tools" id="quickTools">
+            <button class="btn-secondary" id="btnUploadBg" title="Cargar plano" aria-label="Cargar plano">📄 <span class="wide">Cargar plano</span><span class="compact">Plano</span></button>
+            <input type="file" id="bgUploader" accept="image/*" hidden />
+            <button class="btn-secondary" id="btnExportState">⭳ Exportar</button>
+            <button class="btn-secondary" id="btnFilter" title="Filtro POS" aria-label="Filtro POS"><span class="wide">Filtro POS</span><span class="compact">POS</span> ▾</button>
+            <button class="btn-secondary" id="btnElementFilter" title="Filtro elemento" aria-label="Filtro elemento"><span class="wide">Filtro elemento</span><span class="compact">Elementos</span> ▾</button>
+            <button class="btn-secondary" id="btnPosSearch" title="Buscar POS" aria-label="Buscar POS">🔎</button>
+            <button class="btn-secondary" id="btnOpenElementModal" title="Nuevo elemento" aria-label="Nuevo elemento">💠 <span class="wide">Nuevo elemento</span><span class="compact">Elemento</span></button>
+            <button class="btn-secondary" id="btnPosConfig" title="Configurar íconos POS" aria-label="Configurar íconos POS">⚙️</button>
+          </div>
+          <button class="btn-primary" id="btnOpenModal" title="Nuevo POS" aria-label="Nuevo POS">＋ <span class="wide">Nuevo POS</span><span class="compact">POS</span></button>
 
           <div class="search-panel" id="searchPanel">
             <h3>Buscar POS por número</h3>

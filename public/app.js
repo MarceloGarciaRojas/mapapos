@@ -1641,6 +1641,23 @@ download.onclick=async()=>{
   finally{exporting=false;download.textContent='Descargar';$('exportControls').disabled=false}
 };
 
+    const moreButton = $("btnMore");
+    const toolsMenu = $("quickTools");
+    function showTools(open) {
+      toolsMenu.classList.toggle("expanded",open);
+      moreButton.setAttribute("aria-expanded", String(open));
+    }
+    moreButton.onclick = () => showTools(!toolsMenu.classList.contains("expanded"));
+    document.addEventListener("click", e => {
+      if (!moreButton.contains(e.target)) showTools(false);
+    }, true);
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && toolsMenu.classList.contains("expanded")) {
+        showTools(false);
+        moreButton.focus();
+      }
+    });
+
     const picker = document.getElementById("store");
     const statusEl = document.getElementById("sync");
     const reloadEl = document.getElementById("reload");
@@ -1654,13 +1671,14 @@ download.onclick=async()=>{
 
     function syncStatus(message, warn = false) {
       statusEl.textContent = message;
+      statusEl.parentElement.classList.toggle("busy",/^(Guardando|Cargando)/.test(message));
       statusEl.classList.toggle("warn",warn);
     }
 
     function controls() {
       const locked = !current || loading || conflict || reading;
       picker.disabled = loading || writing || reading || !Object.keys(stores).length;
-      document.querySelectorAll(".actions > button, #btnSave").forEach(b => b.disabled = locked);
+      document.querySelectorAll(".actions > button, .quick-tools > button, #btnSave").forEach(b => b.disabled = locked);
       btnExportStateEl.disabled = $("btnSave").disabled = !current || loading || reading;
       document.querySelector("main").inert = locked;
       document.querySelector("footer").inert = locked;
